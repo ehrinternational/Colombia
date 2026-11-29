@@ -1,0 +1,618 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XML for Views version 1.0-->
+<module name="Facturación" type="onload" trigger="PatientList">
+  <facet name="FileName" value="PatientBilling"/>
+  <!-- Display a list of patients -->
+  <partial link="Partials/ColombiaPartialConvatecAdmittedPatientList.xml"/>
+   <!-- Display a list of patient invoices -->
+  <partial link="Partials/ColombiaPartialBillingInvoiceList.xml"/>
+  <!-- DIAN Invoices -->
+  <partial link="Partials/ColombiaPartialDIANInvoiceList.xml"/>
+  <!-- Patient tabmodal -->
+  <section type="tabmodal" name="PatientTabModal" title="Factura del Paciente" badge="none" size="large" provoke="InvoiceList">
+    <group showif="never">
+      <row>
+        <control type="hidden" name="PatientId"
+          datarequest="GetPatientAllFields"
+          appendrequest="PatientId=[PatientId]"
+          inject="PatientInfo"
+          provoke="Consult_BirthPlace,VisitSelect"/>
+        <!--Read the patient visit and display the contents -->
+        <control type="hidden" name="GetPatientVisit"
+          datarequest="GetPatientVisitByUniqueId"
+          appendrequest="UniqueId=[VisitSelect]"
+          inject="PatientVisitInfo,patientVisitGroup"
+          provoke="gridPatient_receipts|active,
+            grdPatientClaims|active,
+            Charges_grdNewPatientCharges|active"/>
+        <control type="hidden" name="GetOpenChargesStatus"
+          datarequest="GetPatientAllFields"
+          appendrequest="PatientId=[PatientId]"
+          set="HasOpenCharges=[[HasOpenCharges]],HasOpenPayments=[[HasOpenPayments]]"/>
+        <control type="hidden" name="InvoiceCalculated" default="False"/>
+        <control type="button" name="ClosePatientTabModal" action="close|new"/>
+      </row>
+    </group>
+    <!--Patient information-->
+    <group name="PatientInfo">
+      <columns>
+        <column span="10">
+          <partial link="Partials/ColombiaPartialPatientInfo.xml"/>
+        </column>
+        <column span="2">
+          <partial link="Partials/ColombiaPartialBillingPatientButtons.xml"/>
+        </column>
+      </columns>
+    </group>
+    <!--  Patient visit information -->
+    <group name="patientVisitGroup" bgcolor="white"> 
+      <columns>
+        <column span="12">    
+          <row>
+            <control type="label" label="Visita" span="1" />
+            <control type="select" name="VisitSelect" span="3" edit="true"
+              explicit="true" default="true"
+              source="AdmitDateTime|DischargeDateTime|VisitInvoiceBalance,PatientVisitUniqueId" 
+              datarequest="GetPatientVisitsByFacilityAndPatient"
+              appendrequest="LocationId=(facilityData.LocationId),PatientId=[PatientId]"
+              format="datetime^Ninguna|datetime^Abierta|0,000"
+              provoke="GetPatientVisit"/>
+            <control type="label" label="Saldo Paciente" span="2" />
+            <control type="text" name="PVI_PatientAccountBalance" span="1" default="0" readonly="true" format="0,000"/>  
+            <control type="label" label="Número" span="1"/>
+            <control type="text" name="PVI_InvoiceNumber" span="1" readonly="true"/>
+            <control type="label" label="Estatus" span="1"/>
+            <control type="select" span="2" name="InvoiceStatus" readonly="true"
+              source="Open,Closed,Submitted,Settled"
+              sourcelabels="Abierto,Cerrado,En Proceso,Pagado"/>       
+          </row>    
+        </column>
+      </columns> 
+    </group>
+    <group name="PatientVisitInfo" reveal="[VisitSelect]!">  
+      <columns>
+        <column span="10">  
+          <row>
+          <control type="hidden" name="ReadyForDischarge"/>
+          <control type="hidden" name="PriorDepartmentGuid"/>
+          <control type="hidden" name="PriorDepartmentService"/>
+        </row>
+        <row>
+          <control type="label" label="Fecha de Admisión" span="2"/>
+          <control type="datetime" name="PVI_AdmitDateTime" span="2" readonly="true"/>
+          <control type="label" label="Ticket de Servicio" span="2"/>
+          <control type="text" name="PVI_FormId" span="2" readonly="true"/>
+          <control type="label" label="Fecha de Alta" span="2"/>
+          <control type="datetime" name="PVI_DischargeDateTime" span="2" readonly="true"/> 
+        </row>
+        <row>
+          <control type="label" label="Via Ingreso Usuario" span="2"/>
+          <control type="select" name="PVI_ArrivedByCode" span="3" edit="true"
+            source="01,02,03,04"
+            sourcelabels="01 URGENCIAS,02 REMITIDO (REFERENCIA),03 CONSULTA EXTERNA, 04 NACIMIENTO"/>
+          <control type="label" label="Causa Externa" span="3"/>
+          <control type="select" name="PVI_AdmissionType" span="4" searchable="true" required="true" edit="true" explicit="true"
+            source="21,22,23,24,25,26,37,38,39,28,29,30,31,32,33,40,27,34,35,41,42,15,16,17,36,43,44,56" 
+            sourcelabels="21 Accidente de trabajo,
+              22 Accidente en el hogar,
+              23 Accidente de tránsito de origen común,
+              24 Accidente de tránsito de origen laboral,
+              25 Accidente en el entorno educativo,
+              26 Otro tipo de accidente,
+              37 Accidente de mina antipersonal,
+              38 Accidente de Artefacto Explosivo Improvisado,
+              39 Accidente de Munición Sin Explotar,
+              28 Lesión por agresión,
+              29 Lesión auto infligida,
+              30 Sospecha de violencia física,
+              31 Sospecha de violencia psicológica,
+              32 Sospecha de violencia sexual,
+              33 Sospecha de negligencia y abandono,
+              40 Otra víctima de conflicto armado colombiano,
+              27 Evento catastrófico de origen natural,
+              34 Enfermedad general,
+              35 Enfermedad laboral,
+              41 Riesgo ambiental,
+              42 Otros eventos catastróficos,
+              15 IVE relacionado con peligro a la salud o vida de la mujer,
+              16 IVE por malformación congénita incompatible con la vida,
+              17 IVE por violencia sexual; incesto o por inseminación artificial,
+              36 Promoción y mantenimiento de la salud – intervenciones individuales,
+              43 Intervención colectiva,
+              44 Atención de población materno perinatal,
+              56 Evento adverso en salud"/>
+        </row>
+        <row name="rowTransferredFromFacility" reveal="[PVI_ArrivedByCode]=02"> 
+          <control type="label" label="Transferido Desde" span="2"/>
+          <control type="select" name="PVI_FacilityTransferredFrom" edit="true" required="true" span="8" searchable="true"
+            acctsvc="true"
+            datasource="GetTransferHospitals"
+            source="ABC|HospitalName,TransferHospitalGuid"/>
+        </row>
+        <row>
+          <control type="label" label="Modalidad" span="2"/>
+          <control type="select" name="PVI_DRGCode" span="4" searchable="true" required="true" edit="true"
+            source="01,02,03,04,05,06,07,08" default="01"
+            sourcelabels="01 Intramural,
+            02 Extramural unidad móvil,
+            03 Extramural domiciliaria,
+            04 Extramural jornada de salud,
+            05 Extramural (atención pre hospitalaria o transporte asistencial),
+            06 Telemedicina interactiva,
+            07 Telemedicina no interactiva,
+            08 Telemedicina - Telexperticia"/>
+          <control type="label" label="Finalidad Consulta" span="2"/>
+          <control type="select" name="PVI_AmbulanceID" span="4" searchable="true" required="true" edit="true"
+              source="10,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27,28,31,41,42,43,44" 
+              sourcelabels="10 Enfermedad general,
+              11 Paliación,
+              12 Rehabilitación,
+              13 Tratamiento,
+              14 Detección temprana,
+              15 Atención para el cuidado preconcepcional,
+              16 Atención prenatal,
+              17 Atención del parto,
+              18 Atención del puerperio,
+              19 Atención al recién nacido,
+              21 Valoración integral - primera infancia,
+              22 Valoración integral - infancia,
+              23 Valoración integral - adolescencia,
+              24 Valoración integral - juventud,
+              25 Valoración integral - adultez,
+              26 Valoración integral - vejez,
+              27 Planificación familiar y anticoncepción,
+              28 Protección específica,
+              31 Atención psicosocial,
+              41 Desarrollo de habilidades para la vida,
+              42 Promoción del ejercicio de los derechos sexuales y reproductivos,
+              43 Apoyo a la lactancia materna,
+              44 Promoción de prácticas saludables de crianza y cuidado"/>
+          </row>
+          <row>
+            <control type="label" label="Autorizo el tratamiento de mis datos Personales(Envío Información)" span="10"/>
+            <control type="buttongroup" name="PVI_ReadmissionIndicator" source="True,False" span="2" edit="true" sourcelabels="Sí,No"/>
+          </row>
+          <row>
+            <control type="label" label="Nota de Factura" span="2"/>
+            <control type="textarea" name="PVI_BillingNotes" span="10" rows="1" 
+            edit="[InvoiceStatus]=Open|Closed"/>  
+          </row>
+        </column>
+        <column span="2">
+          <row>
+            <!-- insert accident reporting -->
+            <control type="button" name="btnAccidentReporting" span="12" icon="cloud-upload" label="Accidente"  color="grey pulse"
+              reveal="[HasOpenVisit]=true+[PVI_AdmissionType]=21|22|23|24|25|26|37|38|39+[VisitAccidentGuid]="
+              preset="[AccidentType]=[PVI_AdmissionType]"
+              action="redirect"
+              target="mdlAccidents"/>
+          </row>
+          <row>
+            <!-- update accident reporting -->
+            <control type="button" name="btnAccidentReporting2" span="12" icon="cloud-upload" label="Accidente" color="green"
+              reveal="[HasOpenVisit]=true+[PVI_AdmissionType]=21|22|23|24|25|26|37|38|39+[VisitAccidentGuid]!,
+              [HasOpenVisit]=true+[PVI_AdmissionType]=21|22|23|24|25|26|37|38|39+[VisitAccidentType]!+[VisitAccidentType]![PVI_AdmissionType]"
+              preset="[AccidentType]=[PVI_AdmissionType],[AccidentGuid]=[VisitAccidentGuid]"
+              action="redirect"
+              target="mdlAccidents"/>
+          </row>
+          <row>
+            <!-- Reopen a patient invoice with a closed status -->
+            <control type="button" span="12" name="btnOpenStatus" icon="cloud-upload" label="Abrir"
+              reveal="[InvoiceStatus]=Closed|Submitted"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect],invoiceStatus=Open"
+              set="InvoiceStatus=Open"
+              confirm="Confirme que desea volver a abrir esta factura."/>
+          </row>
+          <row>
+            <control type="button" span="12" name="btnSettledStatus"
+              icon="cloud-upload" label="Pagado" color="green"
+              reveal="[InvoiceStatus]=Submitted"
+              preset="NewStatus=Settled"
+              compare="[PatientVisitInvoiceBalance]=0|El saldo de la factura debe ser cero para marcar el pago."
+              confirm="Favor de Confirmar que quiere marcar esta factura como pagada."
+              action="trigger" provoke="btnSetNewStatus"/>
+          </row>
+          <!-- Set an invoice to Settled without recalculating when there are no charges -->
+          <row>
+            <control type="button" span="12" name="btnSettledStatusNoCharges"
+              icon="cloud-upload" label="Completar sin Cargos" color="green"
+              reveal="[InvoiceStatus]=Closed+Length(Charges_grdNewPatientCharges)=0+[InvoiceCalculated]=True+[gridPatient_AmountPaidTotal]=0"
+              confirm="Confirme que desea liquidar esta factura sin cargos"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect],invoiceStatus=Settled"
+              set="InvoiceStatus=Settled"/>
+          </row>
+          <!-- Set an invoice to Settled when it has been calculated and there are no charges -->
+          <row>
+            <control type="button" span="12" name="btnSettledStatusNoNetCharges"
+              icon="cloud-upload" label="Completar sin Cargos" color="green"
+              reveal="[InvoiceStatus]=Closed+[PatientVisitChargeTotal]=0+[InvoiceCalculated]=True+[gridPatient_AmountPaidTotal]=0"
+              confirm="Confirme que desea liquidar esta factura sin cargos"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect],invoiceStatus=Settled"
+              set="InvoiceStatus=Settled"/>
+          </row>
+          <!-- Close an open patient visit -->
+          <row>
+            <control type="button" span="12" name="btnClosedStatus"
+              icon="cloud-upload" label="Cerrar" color="yellow"
+              reveal="[InvoiceStatus]=Open+[VisitSelect]!"
+              confirm="Confirme que desea cerrar esta factura."
+              action="save"
+              acctsvc="true"
+              affector="none"
+              capture="PatientVisitInfo|active"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect]"
+              set="NewStatus=Closed"
+              provoke="btnSetStatus"/>
+          </row>
+          <row>
+            <!-- Edit an invoice after recalculating -->
+            <control type="button" span="12" name="btnOpenInvoiceAfterRecalculating"
+              icon="cloud-upload" label="Editar"
+              reveal="[InvoiceStatus]=Closed+[InvoiceCalculated]=True"
+              set="InvoiceCalculated=False"
+              confirm="Confirme que desea editar la visita de este paciente antes de procesarla."
+              action="trigger"/>
+          </row>
+          <!-- Recalculate a patient bill while the patient visit is still open -->
+          <row>
+            <control type="button" span="12" name="btnRecalculatePatientInvoice" icon="refresh" label="Recalcular"
+              reveal="{[InvoiceStatus]=Open|Closed+[VisitSelect]!}"
+              confirm="Por favor, confirme que desea recalcular la factura del paciente."
+              action="save"
+              acctsvc="true"
+              affector="none"
+              capture="PatientVisitInfo|active"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect]"
+              provoke="btnLiquidatePatientInvoice"/>
+           </row>
+          <row showif="never">
+            <!-- Liquidate charges for this patient visit -->
+            <control type="button" name="btnLiquidatePatientInvoice" action="redirect" target="mdlDisplayInvoiceErrors"
+              preset="[hidTargetClaimGuid]=Patient"
+              trigger="grdInvoiceErrors"/>
+          </row>
+          <row>
+            <!--  Button to print patient invoice -->
+            <control type="button" name="btnPrintInvoice" 
+              label="Cuenta Visita" icon="print" span="12" 
+              action="print" mode="report" 
+              append="id=8e76b4a94b2,LocationFacility=(facilityData.HospitalGuid),FacilityId=(facility),PatientId=[PatientId],PatientVisit=[VisitSelect],UserName=(userName),CurrentDateTime=(dateTimeNow)"/>            
+          </row>
+          <row>
+            <!-- Attach unassigned payments -->
+            <control type="button" name="btnHasOpenPayments"
+              icon="edit" label="Pagos Sin Asignar" span="12" color="orange"
+              reveal="[InvoiceStatus]=Open|Closed+[VisitSelect]!+[HasOpenPayments]=true"
+              trigger="grdOpenPayments"
+              action="redirect" target="mdlOpenPayments"/>
+          </row>
+          <!-- AI billing assistant
+          <row>
+            <control type="button" name="btnAIBillingAssistant" span="12" action="trigger"
+              reveal="[VisitSelect]!+(userName)%ehrinternational|sonic"
+              label="CLARA" icon="search" color="green"
+              acctsvcreq="true"
+              datarequest="GetAIPrompts"
+              appendrequest="PromptGuid=975d0215-8d4f-43fa-88b1-9d41fc52a159"
+              set="aip_PromptName=[[PromptName]],aip_PromptText=[[PromptText]],aip_Type=[[Type]],
+                aip_AIRole=[[AIRole]],aip_AIReasoning=[[AIReasoning]],aip_OutputTokens=[[OutputTokens]],
+                aip_QueryName=[[QueryName]],aip_AIModel=[[AIModel]],aip_AIGenerator=[[AIGenerator]]"
+              provoke="btnAIUploadData"/>
+          </row> -->
+          <row showif="never">
+            <control type="hidden" name="aip_QueryName"/>
+            <control type="hidden" name="aip_PromptName"/>
+            <control type="hidden" name="aip_PromptText"/>
+            <control type="hidden" name="aip_AIGenerator"/>
+            <control type="hidden" name="aip_Type"/>
+            <control type="hidden" name="aip_AIRole"/>
+            <control type="hidden" name="aip_AIModel"/>
+            <control type="hidden" name="aip_AIReasoning"/>
+            <control type="hidden" name="aip_OutputTokens"/>
+            <control type="button" name="btnAIUploadData"
+              action="queryai"
+              datarequest="[aip_QueryName]" acctsvcreq="true" mode="tojson"
+              appendrequest="PatientId=[PatientId],PatientVisitId=[VisitSelect],currentDateTime=(now)"
+              source="[aip_PromptText]" title="[aip_PromptName]" filename="TestFile" svctype="[aip_Type]"
+              role="[aip_AIRole]" reasoning="[aip_AIReasoning]"
+              limit="[aip_OutputTokens]" linksource="[[id]]" model="[aip_AIModel]" generator="[aip_AIGenerator]"/>
+          </row>
+          <!-- Update the invoice and set a new status -->
+          <row showif="never">
+            <control type="hidden" name="NewStatus"/>
+            <control type="button" name="btnSetNewStatus"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              capture="PatientVisitInfo"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect]"
+              provoke="[NewStatus]=Settled;btnSetSettledStatus,[NewStatus]=Closed;btnSetClosedStatus,[NewStatus]!Closed|Settled;btnSetStatus"/>
+            <control type="button" name="btnSetStatus"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect],invoiceStatus=[NewStatus]"
+              set="InvoiceStatus=[NewStatus]"/>
+            <control type="button" name="btnSetSettledStatus"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect],invoiceStatus=[NewStatus],SettledDate=(dateTimeNow)"
+              set="InvoiceStatus=[NewStatus]"/>
+            <control type="button" name="btnSetClosedStatus"
+              action="save"
+              acctsvc="true"
+              affector="none"
+              dataupdate="UpdatePatientVisitNoDepartmentTracking"
+              appendupdate="patientVisitUniqueId=[VisitSelect],invoiceStatus=[NewStatus],InvoiceClosedDate=(dateTimeNow)"
+              set="InvoiceStatus=[NewStatus]"/>
+          </row>
+        </column>
+      </columns>
+    </group>
+    <!-- Display the total charges for the patient visit -->
+    <group name="grpChargeTotals" bgcolor="white" reveal="[VisitSelect]!">
+      <row>   
+        <control type="label" span="1" label=""/>
+        <control type="label" span="2" label="Cargos" align="left"/>
+        <control type="label" span="2" label="Cuota" align="left"/>
+        <control type="label" span="2" label="Copago" align="left"/>
+        <control type="label" span="2" label="Pagos" align="left"/>
+        <control type="label" span="2" label="Saldo" align="left"/>
+      </row>
+      <row>
+        <control type="label" span="1" label=""/>
+        <control type="calc" name="PatientVisitChargeTotal" span="2" format="0,000" 
+          default="0"  source="1*Charges_NetAmountTotal"/>
+        <control type="calc" name="PatientVisitCoPayTotal" span="2" format="0,000"  
+          default="0" source="1*CoPayTotal"/>
+        <control type="calc" name="PatientVisitMedicalCoInsuranceTotal" span="2" format="0,000"  
+          default="0" source="1*MedicalCoInsuranceTotal"/>
+        <control type="calc" name="PatientVisitPaymentTotal" span="2" format="0,000"  
+          default="0" source="1*gridPatient_AmountPaidTotal"/>
+        <control type="calc" name="PatientVisitInvoiceBalance" span="2" format="0,000" 
+          default="0" source="PatientVisitChargeTotal+PatientVisitCoPayTotal+PatientVisitMedicalCoInsuranceTotal-(PatientVisitPaymentTotal)" />              
+      </row>
+    </group>      
+    <!-- Patient visit datagrids -->
+    <group name="PatientGridGroup" reveal="[PatientId]!+[VisitSelect]!">
+      <row>
+        <control type="buttongroup" name="ButtonGroupSelect" span="12"
+          edit="true" mode="auto" default="Charges"
+          source="Charges,Payments,PatientPayers,PayerClaims,Addresses,Contacts,Documents,DIANInvoices,Appointments,Studies,Procedures" 
+          sourcelabels="Cargos,Pagos,Convenios,Convenios de Atención,Direcciones,Contactos,Documentos,Facturas,Citas,Estudios,Procedimientos" 
+          provoke="GridOptions|options"/>
+      </row>
+      <!--<partial link="Partials/ColombiaPartialPatientSATInvoiceList.xml"/>-->
+      <row>
+        <control type="options" name="GridOptions" affector="ButtonGroupSelect" span="12">
+          <partial link="Partials/ColombiaPartialConvatecBillingPatientCharges.xml"/>
+          <partial link="Partials/ColombiaPartialBillingPatientPayments.xml"/>
+          <partial link="Partials/ColombiaPartialPatientAddressList.xml"/>
+          <partial link="Partials/ColombiaPartialPatientPayers.xml"/>
+          <partial link="Partials/ColombiaPartialPatientClaimsForBilling.xml"/>
+          <partial link="Partials/ColombiaPartialPatientContactsColombia.xml"/>
+          <partial link="./Partial/Grids/PartialECDFormsWithRevisionsNoEdit.xml"/>
+          <partial link="./Partial/Grids/PartialScannedDocumentsWithNewAndCancel.xml"/>
+          <partial link="Partials/ColombiaPartialPatientDIANInvoiceList.xml"/>
+          <partial link="./Partial/Grids/PartialAppointmentListForPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialConvatecBillingLabOrders.xml"/>
+          <partial link="Partials/ColombiaPartialConvatecBillingImagingOrders.xml"/>
+          <partial link="Partials/ColombiaPartialConvatecBillingProcedureOrders.xml"/>
+        </control>
+      </row>    
+    </group> 
+  </section>
+  <!-- tabmodal to assign patient payments that were entered without a patient visit -->
+  <section type="tabmodal" name="mdlOpenPayments" title="Pagos Sin Asignar" badge="none" provoke="GetOpenChargesStatus,gridPatient_receipts">
+    <group>
+      <row>
+        <control type="datagrid" label="Pagos del Paciente Sin Asignar" name="grdOpenPayments"
+          searchable="true"
+          span="12" rows="5"                   
+          acctsvcreq="true"
+          sort="ReceiptDate=desc"
+          filter="Status!Canceled,PatientVisit="
+          datarequest="GetPayerReceiptsByPatientId"
+          appendrequest="patientId=[PatientId]"
+          source="ReceiptDate,ReceiptNumber,ReceiptTypeDescription,ReferenceNumber,ReceiptNotes,AmountPaid,EnteredByFullName"
+          sourcelabels="Fecha,Número,Tipo,Referencia,Notas,Importe,Ingresado por"
+          align="|left|left|left|left|right|left"
+          total="|||||+"
+          format="datetime|||||0,000"
+          key="ReceiptGuid">
+          <control type="button" name="btnAssignUnassignedPayment"
+            icon="remove" color="green" label="Asignar Pago"
+            showif="feature"
+            confirm="Confirme que desea asignar este pago a la visita seleccionada."
+            action="save"
+            acctsvc="true"
+            dataupdate="UpdatePayorReceiptAgainstInvoice"
+            appendupdate="ReceiptGuid=[[ReceiptGuid]],patientVisit=[VisitSelect]"
+            provoke="grdOpenPayments"/>
+        </control>
+      </row>
+    </group>
+  </section>
+              
+  <!--  tabmodal to display scrubber errors -->
+  <section type="tabmodal" name="mdlDisplayInvoiceErrors" title="Errores en la factura" badge="none" size="medium">
+    <group>
+      <row>
+        <control type="hidden" name="hidTargetClaimGuid"/>
+        <control type="hidden" name="hidQueryComplete" default="False"/>
+      </row>
+      <row>
+        <control type="datagrid" label="Errores en la factura" name="grdInvoiceErrors"
+          searchable="true" fitrows="true"
+          span="12" rows="10"                   
+          acctsvcreq="true"
+          datarequest="COLLiquidateClaim"
+          appendrequest="patientVisit=[VisitSelect],TargetClaimGuid=[hidTargetClaimGuid]"
+          source="DateTimeEntered,TransactionType,CupsCode,ItemDescription,LineQuantity,TotalVisitQuantity,ScrubberViolationMessage"
+          sourcelabels="Fecha,Tipo,Código,Descripción,Cantidad,Visita,Mensaje"
+          align="|left|left|left|right|right|left"
+          translate="TransactionType"
+          format="datetime"
+          key="key"
+          provoke="btnSetQueryComplete">
+        <!-- Set procedure to NoBill -->
+        <control type="button" name="btnSetProcedureNoBill" label="Procedimiento no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Procedure+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este procedimiento como no facturable."
+          action="save"
+          dataupdate="UpdatePatientProcedureSetStatus"
+          appendupdate="ProcedureGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+        <!-- Set surgery procedure to NoBill -->
+        <control type="button" name="btnSetSurgeryProcedureNoBill" label="Procedimiento no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Surgery+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este procedimiento como no facturable."
+          action="save"
+          acctsvc="true"
+          dataupdate="UpdateSurgeryProcedure"
+          appendupdate="SurgeryProcedureGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+        <!-- Set Surgery to NoBill -->
+        <control type="button" name="btnSetSurgeryNoBill" label="Cirugía no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Surgery|Honorary|RoomRights|Materials|BundleMaster+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este cirugía como no facturable."
+          action="save"
+          dataupdate="UpdateScheduledSurgeries"
+          appendupdate="SurgeryGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+        <!-- Set Lab Order to NoBill -->
+         <control type="button" name="btnSetLabOrderNoBill" label="Laboratorio no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Laboratory+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este labatorio como no facturable."
+          action="save"
+          dataupdate="UpdatePatientLabTestOrderSetStatus"
+          appendupdate="OrderGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+         <!-- Set Lab Order to NoBill -->
+         <control type="button" name="btnSetImagingOrderNoBill" label="Imagen no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Imaging+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este labatorio como no facturable."
+          action="save"
+          dataupdate="UpdatePatientImagingOrderSetStatus"
+          appendupdate="ImageOrderGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+
+        <!-- Set medication to NoBill -->
+         <control type="button" name="btnSetMedAdminNoBill" label="Medicamento no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Medication+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este medicamento como no facturable."
+          action="save"
+          dataupdate="UpdateMedicationAdministrationRecord"
+          appendupdate="MedSchedGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+        <!-- Set Bed assignment to NoBill -->
+        <control type="button" name="btnSetBedAssignmentNoBill" label="Estancia no facturable" icon="remove" color="red"
+          showif="feature"
+          reveal="[[TransactionType]]=Stay+[[OrderGuid]]!"
+          confirm="Por favor, confirme que desea marcar este estancia como no facturable."
+          action="save"
+          acctsvc="true"
+          dataupdate="UpdatePatientBedAssignment"
+          appendupdate="BedAssignmentGuid=[[OrderGuid]],NoBill=true"
+          provoke="grdInvoiceErrors"/>
+        </control>
+      </row>
+      <row>
+        <!-- button to insert a DIAN invoice -->
+        <control type="modalbutton" span="12" name="btnInsertDIANPatientInvoice"
+          reveal="Length(grdInvoiceErrors)=0+[hidQueryComplete]=True"
+          icon="cloud-upload" label="Procesar Factura DIAN" color="green"
+          confirm="Por favor, confirme que desea procesar esta factura DIAN."
+          confirmsvc="true"
+          confirmrequest="COLValidateDianNumberingResolution"
+          appendconfirm="DocumentType=01,PatientVisit=[VisitSelect],ClaimGuid=[hidTargetClaimGuid]"
+          confirmresponse="ValidationStatus=Valid|No se encontró una resolución de numeración de la DIAN válida."
+          action="save"
+          affector="none"
+          acctsvc="true"
+          datainsert="COLCreateDIANInvoice"
+          appendinsert="PatientVisit=[VisitSelect],ClaimGuid=[hidTargetClaimGuid]"
+          provoke="[hidTargetClaimGuid]=Patient;btnSetInvoiceToSubmitted^btnSetPayerClaimToSubmitted"/>
+      </row>
+      <row showif="never">
+        <control type="button" name="btnSetQueryComplete" action="trigger" 
+          set="[hidQueryComplete]=True"
+          provoke="[hidTargetClaimGuid]=Patient;Charges_grdNewPatientCharges^Clm_grdNewPatientCharges,
+            [hidTargetClaimGuid]!Patient;ClaimGuid"/>
+        <!-- Update the patient invoice status to 'Submitted' after the invoice has been created -->
+        <control type="button" name="btnSetInvoiceToSubmitted"
+          action="save|close|new"
+          acctsvc="true"
+          affector="none"
+          dataupdate="UpdatePatientVisitNoDepartmentTracking"
+          appendupdate="patientVisitUniqueId=[VisitSelect],InvoiceStatus=Submitted,DateTimeProcessed=(now)"
+          set="[InvoiceStatus]=Submitted"
+          provoke="Charges_grdNewPatientCharges"/>
+      </row>
+      <!-- Set the status on a claim to Submitted -->
+       <row>
+        <control type="button" name="btnSetPayerClaimToSubmitted" 
+          action="save|close|new" 
+          reveal="[ClaimGuid]!+[Clm_Status]=Pending+[Clm_NetTotal]=0"
+          acctsvc="true" 
+          dataupdate="UpdatePayerClaim"
+          appendupdate="ClaimGuid=[ClaimGuid],Status=Submitted,DateTimeProcessed=(now)"
+          set="[Clm_Status]=Submitted"
+          provoke="Clm_grdNewPatientCharges"/>
+      </row>
+    </group>
+  </section>
+      
+  <!-- HarmoniColombia modals -->
+  <partial link="Partials/ColombiaPartialAccidents.xml"/>
+  <partial link="Partials/ColombiaPartialGlosaModal.xml"/>
+  <partial link="Partials/ColombiaPartialCreateGlosa.xml"/>
+  <partial link="Partials/ColombiaPartialDIANInvoiceView.xml"/>
+  <partial link="Partials/ColombiaPartialNewCreditNote.xml"/>
+  <partial link="Partials/ColombiaPartialNewDebitNote.xml"/>
+  <partial link="Partials/ColombiaPartialPatientContactsModal.xml"/>
+  <partial link="Partials/ColombiaPartialPatientAddresses.xml"/>
+  <partial link="Partials/ColombiaPartialPatientPayersModal.xml"/>
+  <partial link="Partials/ColombiaPartialMoneyLaundering.xml"/>
+  <partial link="Partials/ColombiaPartialPayerClaims.xml"/>
+  <partial link="Partials/ColombiaPartialContractsModal.xml"/>
+  <partial link="Partials/ColombiaPartialPayerContactsModal.xml"/>
+  <partial link="Partials/ColombiaPartialBillingNewPatientCharges.xml"/>
+  <partial link="./Partial/Modals/PartialBillingNewPatientPayments.xml"/>
+  <partial link="./Partial/Modals/PartialBillingNewPayerReceiptsWithRetention.xml"/>
+  <partial link="./Partial/Modals/PartialEmailSATInvoice.xml"/>
+  <!-- Cashier modals -->
+  <partial link="./Partial/Admin/PartialCashierOpenSession.xml"/>
+  <partial link="./Partial/Admin/PartialCashierCloseSession.xml"/>
+  <!-- General modals -->
+  <partial link="./Partial/Admin/PartialPatientSearchModal.xml"/>
+  <partial link="./Partial/Messaging/PartialSendEmailMessageToPatient.xml"/>
+  <partial link="./Partial/Admin/PartialReportModals.xml"/>    
+  <partial link="Partials/ColombiaPartialPatientIdModal.xml"/>
+  <partial link="./Partial/Modals/PartialReferringMds.xml"/>
+</module>

@@ -172,7 +172,7 @@
           <partial link="./Partial/Grids/PartialImagingOrderListNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingReports.xml"/>
           <partial link="./Partial/Grids/PartialScannedImagingDocumentsInWindow.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
           <partial link="./Partial/Grids/PartialInpatientMedicationWithAdministration.xml"/>
           <partial link="./Partial/Grids/PartialInpatientMedicationsCompleted.xml"/>
           <partial link="./Partial/Grids/PartialInpatientMedicationActiveAdministrations.xml"/>

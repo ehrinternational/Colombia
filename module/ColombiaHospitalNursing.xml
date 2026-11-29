@@ -166,7 +166,7 @@
           <partial link="Partials/ColombiaPartialServiceConsultRequestsForPatientWithAddAndEdit.xml"/>
           <partial link="./Partial/Grids/PartialLabOrdersWithScannedResultsNoEdit.xml"/>
           <partial link="./Partial/Grids/PartialLabOrderResults.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingReports.xml"/>
           <partial link="./Partial/Grids/PartialImagingOrderHistory.xml"/>
@@ -203,7 +203,7 @@
     <partial target="mdlSurgeryViewModal" link="Partials/ColombiaPartialSurgeryTabModal.xml"/>
     <partial target="mdlMyBuildingWorkOrderRequests" link="Partials/ColombiaPartialMyBuildingWorkOrders.xml"/>
     <partial target="mdlMyBiomedicalWorkOrderRequests" link="Partials/ColombiaPartialMyBiomedicalWorkOrders.xml"/>
-    <partial target="mdlInternalConsultModal" link="Partials/ColombiaPartialServiceConsultRequestNoEdit.xml"/>
+    <partial target="mdlInternalConsultModal" link="Partials/ColombiaPartialServiceConsultRequest.xml"/>
      <!-- Calendars -->
     <partial target="mdlConsultVisitCalendarAppointments" link="./Partial/Calendars/PartialCalendarConsultAppointmentsAsModal.xml"/>
     <partial target="mdlFirstVisitCalendarAppointments" link="./Partial/Calendars/PartialCalendarFirstVisitAppointmentsAsModal.xml"/>

@@ -5,16 +5,19 @@
 
   <section type="tabmodal" name="mdlAccidents" title="Accidentes" badge="none">
     <group>
-      <control type="hidden" name="AccidentGuid"
-        acctsvcreq="true"
-        datarequest="ColGetAccidents"
-        appendrequest="AccidentGuid=[AccidentGuid]"
-        inject="grpAccidentInfo"/>
+      <row>
+        <control type="hidden" name="AccidentGuid"
+          acctsvcreq="true"
+          datarequest="ColGetAccidents"
+          appendrequest="AccidentGuid=[AccidentGuid]"
+          inject="grpAccidentInfo"
+          set="Acc_AccidentType=[]"/>
+      </row>
     </group>
     <group name="grpAccidentInfo">
       <subset bgcolor="white">
         <row>
-          <control type="hidden" name="AccidentType"/>
+          <control type="hidden" name="Acc_AccidentType"/>
         </row>
         <row>
           <control type="label" label="Descripción" span="2"/>
@@ -86,9 +89,11 @@
         </row>
         <row>
           <control type="label" label="Aseguramiento" span="2"/>
-          <control type="select" name="Acc_Insurance" span="6" required="[Acc_SubType]=01" edit="true"
+          <control type="select" name="Acc_Insurance" span="4" required="[Acc_SubType]=01" edit="true"
             source="2,3,4,6,7,8" 
             sourcelabels="2 No asegurado,3 Vehículo fantasma,4 Póliza falsa,6 Cobertura tarifa diferencial (Decreto 2497/2022),7 No Asegurado: Propietario indeterminado,8 Vehículo sin Placa"/>
+          <control type="label" label="Registro SIRAS" span="2"/>
+          <control type="text" name="Acc_RegistroSIRAS" span="4" edit="true" regex="^(?:[A-Za-z0-9]{1,20})?$"/>
         </row>
         <row>
           <control type="label" label="Tipo de Vehículo" span="2"/>
@@ -240,14 +245,16 @@
           capture="grpAccidentInfo"
           acctsvc="true"
           datainsert="COLInsertAccidents"
-          appendinsert="AccidentGuid=[PatientVisitGuid]"/>
+          appendinsert="AccidentGuid=[PatientVisitGuid],PatientVisit=[PatientVisitGuid]"
+          provoke="GetVisitAccident"/>
         <control type="modalbutton" name="btnUpdateAccidents" label="Actualizar" icon="cloud-upload"
           reveal="[AccidentGuid]!"
           action="save|close|new" 
           acctsvc="true"
           capture="grpAccidentInfo"
           dataupdate="COLUpdateAccidents"
-          appendupdate="AccidentGuid=[AccidentGuid]"/>
+          appendupdate="AccidentGuid=[AccidentGuid]"
+          provoke="GetVisitAccident"/>
       </row>
     </group>
   </section>

@@ -29,6 +29,8 @@
           default="1" explicit="true"
           source="1,2,3"
           sourcelabels="1 CONTRATO,2 CARTA DE COMPROMISO,3 CONVENIO PRESTACION SERVICIOS"/>
+        <control type="label" span="2" label="CUCON"/>
+           <control type="text" name="Ctc_CUCON" span="3" edit="true" regex="(?:[0-9a-f]{64})?$"/>
       </row>
       <row>
         <control type="label" span="3" label="Estatus"/>

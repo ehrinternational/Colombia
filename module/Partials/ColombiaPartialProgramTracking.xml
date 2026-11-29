@@ -88,7 +88,7 @@
         acctsvc="true"
         confirm="Por favor, confirme que desea completar esta asignación del programa"
         dataupdate="UpdatePatientProgramTracking"
-        appendupdate="TrackingGuid=[TrackingGuid],Status=Completed"
+        appendupdate="TrackingGuid=[TrackingGuid],Status=Completed,DateTimeRemoved=(dateTimeNow),RemovedBy=(userName)"
         provoke="ERPatientPrograms"/>
     </row>
   </group>

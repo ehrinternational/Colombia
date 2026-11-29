@@ -168,6 +168,7 @@ module_lang.es = {
   "nursing": "Enfermera",
   "nursingnote": "Notas de Enfermería",
   "nursingnotes": "Notas de Enfermería",
+  "nursing notes": "Notas de Enfermería",
   "off": "Apagado",
   "office phone": "Teléfono de oficina",
   "on hold": "En Espera",

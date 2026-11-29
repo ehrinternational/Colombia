@@ -35,8 +35,8 @@
         target="timeline"
         append="patientid=[PatientId],patientvisit=[PatientVisitGuid],distinct=true"/>
     </row>
-    <!-- AI buttons -->
-  <partial link="Partials/ColombiaPartialCLARAPhysicianButtons.xml"/>
+    <!-- AI buttons 
+      <partial link="Partials/ColombiaPartialCLARAPhysicianButtons.xml"/> -->
   <row name="rowReadyForDischargeButtons" reveal="HasOpenVisit=true+[PatientVisitGuid]!">
     <control type="button" name="btnAltaMedica"
       reveal="ReadyForDischarge=true"

@@ -1,0 +1,43 @@
+﻿<partial>
+  <control type="datagrid" label="Órdenes de Imagenología de Visita" name="ERRadiologyOrders"
+    option="Studies"
+    span="12" rows="5"
+    idle="[PatientId]=,[VisitSelect]=|reset"
+    datarequest="GetPatientImagingOrdersByPatientVisit"
+    appendrequest="patientId=[PatientId],patientVisit=[VVisitSelect]"
+    source="DateTimeEntered,OrderStatus,OrderNumber,OrderPriority,ImagingOrderDescription,OrderedByFullName,ExternalProviderName"
+    sourcelabels="Fecha,Estatus,Número,Prioridad,Orden,Médico,Médico Externo"
+    align="left|left|left|left|left|left"
+    translate="OrderPriority,OrderStatus"
+    format="datetime"
+    sort="OrderStatus=asc"
+    key="ImagingOrderGuid">
+  <control type="button" name="btnSetImagingOrderToCompleted" label="Completo" showif="feature"
+    reveal="[[OrderStatus]]=Active"
+    confirm="Por favor, confirma que deseas marcar este pedido como completado."
+    action="save"
+    dataupdate="UpdatePatientImagingOrderSetStatus"
+    appendupdate="ImageOrderGuid=[[ImagingOrderGuid]],OrderStatus=Completed"
+    provoke="ERRadiologyOrders"/>
+  <control type="button" name="btnSetImagingOrderToActive" label="Activo" showif="feature"
+    reveal="[[OrderStatus]]=Completed"
+    action="save"
+    dataupdate="UpdatePatientImagingOrderSetStatus"
+    appendupdate="ImageOrderGuid=[[ImagingOrderGuid]],OrderStatus=Active"
+    provoke="ERRadiologyOrders"/>
+  <control type="button" name="PrintAllImagingOrders" 
+    action="print"
+    mode="report" 
+    label="Receta Múltiple" 
+    icon="print"
+    confirm="Recordatorio: Solo se imprimirán los órdenes para la visita actual."
+    append="id=7b2bd9cf0f9,UserId=(userName),UserName=(userName),CurrentDateTime=(dateTimeNow),FacilityId=(facilityData.HospitalGuid),PatientId=[PatientId],PatientVisitId=[VisitSelect]"/>
+  <control type="button" name="PrintImagingOrder" 
+    action="print" 
+    showif="feature" 
+    mode="report" 
+    label="Receta Sola" 
+    icon="print"                 
+    append="id=87c90a5570f,UserName=(userName),CurrentDateTime=(dateTimeNow),FacilityId=(facilityData.HospitalGuid),PatientId=[PatientId],PatientVisitId=[VisitSelect],OrderGuid=[[ImagingOrderGuid]]" />
+  </control>
+</partial>

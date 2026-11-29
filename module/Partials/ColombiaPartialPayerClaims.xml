@@ -46,6 +46,7 @@
               <control type="label" label="Convenio del Paciente" span="3"/>
               <control type="select" name="Clm_PayerGuid" span="9" edit="[ClaimGuid]="
                 filter="Active=true" required="true" explicit="true" 
+                namefield="Clm_PayerName"
                 datarequest="GetPatientPayers"
                 appendrequest="PatientId=[PatientId]"
                 source="PayerName,PatientPayerGuid"/>
@@ -85,7 +86,7 @@
           <row>
             <control type="button" name="btnUpdatePayerClaim" span="12" label="Actualizar" icon="cloud-upload" 
               reveal="[ClaimGuid]!+[Clm_Status]=Pending"
-              action="save"
+              action="save|close|new"
               acctsvc="true"
               capture="NewClaimsInfo"
               affector="ClaimGuid"

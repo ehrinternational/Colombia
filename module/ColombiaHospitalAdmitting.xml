@@ -35,15 +35,16 @@
         <control type="hidden" name="PatientVisitGuid"
           datarequest="GetPatientVisitByUniqueId"
           appendrequest="UniqueId=[PatientVisitGuid]"
-          inject="VisitInfo"/>
-        <!--  ?? get accident for this visit  add provoke="GetVisitAccident to PatientVisitGuid-->
+          inject="VisitInfo"
+          provoke="GetVisitAccident"/>
+        <!-- Get accident for this visit -->
         <control type="hidden" name="GetVisitAccident"
           acctsvcreq="true"
-          datarequest="GetAccidents"
+          datarequest="ColGetAccidents"
           appendrequest="PatientVisit=[PatientVisitGuid]"
           set="[VisitAccidentGuid]=[[AccidentGuid]],[VisitAccidentType]=[[AccidentType]]"/>
-        <control type="hidden" name="VisitAccidentGuid"/>
-        <control type="hidden" name="VisitAccidentType"/>
+        <control type="text" name="VisitAccidentGuid"/>
+        <control type="text" name="VisitAccidentType"/>
         <!-- Close the patient tabmodal -->
         <control type="button" name="ClosePatientTabModal" action="close|new"/>
       </row>

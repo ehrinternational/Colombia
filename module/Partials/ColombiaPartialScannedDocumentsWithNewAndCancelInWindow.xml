@@ -6,6 +6,7 @@
     searchable="true"
     rowcolor="PatientAccess|true=green"
     idle="[PatientId]=|reset"
+    filter="Type!Heridas"
     datarequest="GetPatientImages"
     appendrequest="patientId=[PatientId]"
     source="DateEntered,Category,Type,FileName,EnteredByFullName,Status"
@@ -16,7 +17,6 @@
     sort="DateEntered=desc"
     key="PhotoGuid"
     action="redirect|url" 
-    mode="window"
     target="printables/uploadviewer.html" 
     usesource="login"
     append="fileGuid=[[PhotoGuid]],fileType=[[FileType]]">

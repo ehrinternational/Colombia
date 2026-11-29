@@ -123,7 +123,7 @@
           <partial link="./Partial/Grids/PartialNeuroVitalSignsNoEdit.xml"/>
           <partial link="./Partial/Grids/PartialPhysicianAssignmentHistoryNoEdit.xml"/>
           <partial link="./Partial/Grids/PartialLabOrderResults.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingReports.xml"/>
           <partial link="Partials/ColombiaPartialServiceConsultRequestsForPatientWithAddAndEdit.xml"/>
           <partial link="./Partial/Grids/PartialInpatientMedicationsByVisitNoEdit.xml"/>

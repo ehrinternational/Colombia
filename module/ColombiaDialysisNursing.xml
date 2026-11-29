@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<module name="Enfermería de Diáalisis" type="onload" trigger="GetLastDepartment">
+<module name="Enfermería de Diálisis" type="onload" trigger="GetLastDepartment">
   <facet name="FileName" value="DialysisNursing"/>
   <facet name="InventoryLocationType" value="Nursing"/>
   <facet name="DefaultPatientId"/>
@@ -169,7 +169,7 @@
           <partial link="Partials/ColombiaPartialServiceConsultRequestsForPatientWithAddAndEdit.xml"/>
           <partial link="./Partial/Grids/PartialLabOrdersWithScannedResultsAndNew.xml"/>
           <partial link="./Partial/Grids/PartialLabOrderResults.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatient.xml"/>
+          <partial link="./Partial/Grids/PartialPathologyOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingOrdersWithNewEditAndExternalLab.xml"/>
           <partial link="Partials/ColombiaPartialImagingReports.xml"/>
           <partial link="./Partial/Grids/PartialImagingOrderHistory.xml"/>
@@ -206,7 +206,7 @@
     <partial target="mdlSurgeryViewModal" link="Partials/ColombiaPartialSurgeryTabModal.xml"/>
     <partial target="mdlMyBuildingWorkOrderRequests" link="Partials/ColombiaPartialMyBuildingWorkOrders.xml"/>
     <partial target="mdlMyBiomedicalWorkOrderRequests" link="Partials/ColombiaPartialMyBiomedicalWorkOrders.xml"/>
-    <partial target="mdlInternalConsultModal" link="Partials/ColombiaPartialServiceConsultRequestNoEdit.xml"/>
+    <partial target="mdlInternalConsultModal" link="Partials/ColombiaPartialServiceConsultRequest.xml"/>
     <!-- Calendars -->
     <partial target="mdlDialysisAppointments" link="Partials/ColombiaPartialCalendarDialysisAsModal.xml"/>
     <partial target="mdlMyTaskAppointments" link="./Partial/Calendars/PartialCalendarMySalesTasksAsModal.xml"/>

@@ -1,20 +1,22 @@
+USE [ClinicalGeniusSupplyChain];
+GO
 SET ANSI_NULLS ON;
 GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
-IF OBJECT_ID(N'[dbo].[COLCreateRipsRecord]', N'P') IS NULL
-    EXEC(N'CREATE PROCEDURE [dbo].[COLCreateRipsRecord] AS BEGIN SET NOCOUNT ON; END');
-GO
-
 -- ==========================================================================================
 -- Procedure: [dbo].[COLCreateRipsRecord]
--- Purpose: Atomically validates a DIAN sales invoice, locks its batched PatientTransactions,
---          and populates RipsTransactions, RipsUsuarios, and RipsServicios in compliance
---          with Minsalud Resolution 948 / FEV-RIPS monetary parity rules.
--- Target: SQL Server 2014+
+-- Purpose:   Builds RipsTransactions (with SIIFA CUCON), RipsUsuarios (with PrimaryIdNumber,
+--            TipoUsuario '12' Particular for ClaimGuid = 'Patient', and SOAT RegistroSIRAS),
+--            and RipsServicios directly from DianInvoices and DianInvoiceLines.
+--            Assumes pre-flight validation via COLValidateDianNumberingResolution.
+--            Emits no SELECT result sets for OData datainsert compatibility.
+-- Target:    SQL Server 2014+
 -- ==========================================================================================
+
 ALTER PROCEDURE [dbo].[COLCreateRipsRecord]
+    @RipsGuid    NVARCHAR(50) = NULL,
     @InvoiceGuid NVARCHAR(50),
     @FacilityId  NVARCHAR(50)
 AS
@@ -23,64 +25,57 @@ BEGIN
     SET XACT_ABORT ON;
 
     SET @InvoiceGuid = LTRIM(RTRIM(@InvoiceGuid));
-    SET @FacilityId = LTRIM(RTRIM(@FacilityId));
+    SET @FacilityId  = LTRIM(RTRIM(@FacilityId));
 
-    IF NULLIF(@InvoiceGuid, N'') IS NULL
-        THROW 50001, N'Validation Failure: @InvoiceGuid is required.', 1;
+    DECLARE @EffectiveRipsGuid NVARCHAR(50) = ISNULL(NULLIF(LTRIM(RTRIM(@RipsGuid)), N''), CONVERT(NVARCHAR(50), NEWID()));
+    DECLARE @RipsUserGuid      NVARCHAR(50) = CONVERT(NVARCHAR(50), NEWID());
+    DECLARE @TranCount         INT          = @@TRANCOUNT;
 
-    IF NULLIF(@FacilityId, N'') IS NULL
-        THROW 50002, N'Validation Failure: @FacilityId is required.', 1;
+    DECLARE @InvoiceNumber       NVARCHAR(20),
+            @InvoiceIssueDate    DATETIME,
+            @InvoiceCopayOrCuota DECIMAL(18, 2) = 0.00,
+            @PatientVisit        NVARCHAR(50),
+            @PatientId           NVARCHAR(50),
+            @ClaimGuid           NVARCHAR(50),
+            @IsSelfPay           BIT            = 0;
 
-    DECLARE @TranCount INT = @@TRANCOUNT;
-    DECLARE @RipsGuid NVARCHAR(50) = CAST(NEWID() AS NVARCHAR(50));
+    DECLARE @VisitLocationId     NVARCHAR(50),
+            @CodigoVIDA          NVARCHAR(256) = NULL,
+            @SOATRegistryId      NVARCHAR(60)  = NULL,
+            @FinalidadTecnologia VARCHAR(5)    = '44';
 
-    DECLARE @InvoiceNumber NVARCHAR(20),
-            @InvoiceType VARCHAR(5),
-            @DianStatus NVARCHAR(50),
-            @InvoiceIssueDate DATETIME,
-            @InvoiceCopayOrCuota DECIMAL(18,2) = 0.00,
-            @PatientVisit NVARCHAR(50),
-            @PatientId NVARCHAR(50),
-            @ClaimGuid NVARCHAR(50);
+    DECLARE @CodPrestador          VARCHAR(12),
+            @NumDocumentoPrestador NVARCHAR(20),
+            @ResolvedCUCON         VARCHAR(64) = NULL;
 
-    DECLARE @VisitLocationId NVARCHAR(50),
-            @VisitPatientId NVARCHAR(50),
-            @EffectivePatientId NVARCHAR(50),
-            @CodigoVIDA NVARCHAR(256) = NULL,
-            @SOATRegistryId NVARCHAR(100) = NULL,
-            @FinalidadTecnologia VARCHAR(10) = '44';
+    -- Active CIE-10 Diagnostic Variables + Deferred CIE-11 Placeholders (NULL under CIE-10 mode)
+    DECLARE @ResolvedPrincipalDiagnosis      VARCHAR(10)    = NULL,
+            @ResolvedRelatedDiagnosis        VARCHAR(10)    = NULL,
+            @ResolvedComplication            VARCHAR(10)    = NULL,
+            @ResolvedTipoDiagnostico         VARCHAR(5)     = '01',
+            @ResolvedPrincipalDiagnosisCIE11 NVARCHAR(256)  = NULL,
+            @ResolvedNomPrincipalCIE11       NVARCHAR(1000) = NULL,
+            @ResolvedRelatedDiagnosis1CIE11  NVARCHAR(256)  = NULL,
+            @ResolvedNomRelated1CIE11        NVARCHAR(1000) = NULL,
+            @ResolvedComplicationCIE11       NVARCHAR(256)  = NULL,
+            @ResolvedNomComplicationCIE11    NVARCHAR(1000) = NULL;
 
-    DECLARE @CodPrestador NVARCHAR(20),
-            @NumDocumentoPrestador NVARCHAR(20);
+    DECLARE @ResolvedPayerType      VARCHAR(5)     = '12',
+            @IsSOATPolicyholder     BIT            = 0,
+            @ClaimCopay             DECIMAL(18, 2) = 0.00,
+            @EffectiveCopayTotal    DECIMAL(18, 2) = 0.00,
+            @DefaultConceptoRecaudo VARCHAR(5)     = '05';
 
-    DECLARE @ResolvedPrincipalDiagnosis VARCHAR(10) = NULL,
-            @ResolvedPrincipalDiagnosisCIE11 VARCHAR(256) = NULL,
-            @ResolvedNomPrincipalCIE11 NVARCHAR(1000) = NULL,
-            @ResolvedRelatedDiagnosis1CIE11 VARCHAR(256) = NULL,
-            @ResolvedNomRelated1CIE11 NVARCHAR(1000) = NULL,
-            @ResolvedComplicationCIE11 VARCHAR(256) = NULL,
-            @ResolvedNomComplicationCIE11 NVARCHAR(1000) = NULL;
-
-    DECLARE @ResolvedPayerType VARCHAR(10) = '01',
-            @IsSOATPolicyholder BIT = 0,
-            @ClaimCopay DECIMAL(18,2) = 0.00,
-            @ClaimCoinsurance DECIMAL(18,2) = 0.00,
-            @EffectiveCopayTotal DECIMAL(18,2) = 0.00,
-            @DefaultConceptoRecaudo VARCHAR(2) = '05',
-            @HasInvoiceStampedRows BIT = 0;
-
-    DECLARE @LockedTransactions TABLE (
-        TransactionGuid           NVARCHAR(50),
-        PatientVisit              NVARCHAR(50),
-        SurgeryGuid               NVARCHAR(50),
-        TransactionType           NVARCHAR(50),
-        NetAmount                 DECIMAL(18,4),
-        DispensingValue           DECIMAL(18,2),
-        TransactionQuantity       DECIMAL(18,4),
-        ExternalProcessedDateTime DATETIME,
-        DateTimeEntered           DATETIME,
-        CUMCode                   NVARCHAR(50),
-        CupsCode                  NVARCHAR(50)
+    DECLARE @InvoiceServiceLines TABLE (
+        LineNumber             INT,
+        ServiceTransactionGuid NVARCHAR(50),
+        LinkedTransactionGuid  NVARCHAR(50),
+        LineType               VARCHAR(30),
+        ItemCode               NVARCHAR(50),
+        Quantity               DECIMAL(18, 4),
+        LineNetAmount          DECIMAL(18, 2),
+        DispensingValue        DECIMAL(18, 2),
+        FechaPrestacion        DATETIME
     );
 
     BEGIN TRY
@@ -89,327 +84,406 @@ BEGIN
         ELSE
             SAVE TRANSACTION sp_COLCreateRipsRecord;
 
-        -- 1. Lock and validate the target DIAN invoice under tenant isolation
+        -- 1. Read the DIAN sales invoice ('01') header
         SELECT TOP (1)
-            @InvoiceNumber = dii.InvoiceNumber,
-            @InvoiceType = dii.InvoiceType,
-            @DianStatus = dii.DianStatus,
-            @InvoiceIssueDate = CAST(dii.IssueDateTime AS DATETIME),
+            @InvoiceNumber       = LEFT(LTRIM(RTRIM(dii.InvoiceNumber)), 20),
+            @InvoiceIssueDate    = CAST(dii.IssueDateTime AS DATETIME),
             @InvoiceCopayOrCuota = ROUND(ISNULL(dii.CopayOrCuotaAmount, 0.00), 2),
-            @PatientVisit = dii.PatientVisit,
-            @PatientId = dii.PatientId,
-            @ClaimGuid = dii.ClaimGuid
-        FROM [dbo].[DianInvoices] dii WITH (UPDLOCK, HOLDLOCK)
+            @PatientVisit        = LTRIM(RTRIM(dii.PatientVisit)),
+            @PatientId           = LTRIM(RTRIM(dii.PatientId)),
+            @ClaimGuid           = LTRIM(RTRIM(dii.ClaimGuid))
+        FROM ClinicalGeniusSupplyChain.[dbo].[DianInvoices] dii WITH (UPDLOCK, ROWLOCK)
         WHERE dii.InvoiceGuid = @InvoiceGuid
           AND dii.FacilityId = @FacilityId;
 
-        IF @@ROWCOUNT = 0 OR NULLIF(LTRIM(RTRIM(@InvoiceNumber)), N'') IS NULL
-            THROW 50003, N'Validation Failure: Target InvoiceGuid was not found for this FacilityId.', 1;
+        SET @IsSelfPay = CASE WHEN UPPER(@ClaimGuid) = N'PATIENT' THEN 1 ELSE 0 END;
 
-        IF @InvoiceType <> '01'
-            THROW 50004, N'Validation Failure: RIPS records can only be generated from a sales invoice (InvoiceType ''01'').', 1;
-
-        IF ISNULL(@DianStatus, N'') IN (N'Cancelled', N'Voided', N'Rejected')
-            THROW 50005, N'Validation Failure: Cannot generate RIPS for a cancelled, voided, or rejected DIAN invoice.', 1;
-
-        IF EXISTS (
-            SELECT 1
-            FROM [dbo].[RipsTransactions] rt WITH (UPDLOCK, HOLDLOCK)
-            WHERE rt.InvoiceGuid = @InvoiceGuid
-              AND rt.FacilityId = @FacilityId
+        -- 2. Pull service lines from DianInvoiceLines, joining PatientTransactions for clinical/dispensing metadata
+        INSERT INTO @InvoiceServiceLines (
+            LineNumber,
+            ServiceTransactionGuid,
+            LinkedTransactionGuid,
+            LineType,
+            ItemCode,
+            Quantity,
+            LineNetAmount,
+            DispensingValue,
+            FechaPrestacion
         )
-            THROW 50006, N'Validation Failure: A RIPS record already exists for this InvoiceGuid.', 1;
+        SELECT
+            dil.LineNumber,
+            COALESCE(NULLIF(LTRIM(RTRIM(dil.TransactionGuid)), N''), dil.InvoiceLineGuid),
+            NULLIF(LTRIM(RTRIM(dil.TransactionGuid)), N''),
+            ISNULL(NULLIF(LTRIM(RTRIM(dil.LineType)), ''), 'Service'),
+            ISNULL(NULLIF(LTRIM(RTRIM(dil.ItemCode)), N''), N'000000'),
+            CASE
+                WHEN ISNULL(dil.Quantity, 0.0000) > 0.0000 THEN dil.Quantity
+                ELSE 1.0000
+            END,
+            ROUND(CASE WHEN ISNULL(dil.LineNetAmount, 0.00) > 0.00 THEN dil.LineNetAmount ELSE 0.00 END, 2),
+            ROUND(CASE WHEN ISNULL(pt.DispensingValue, 0.00) > 0.00 THEN pt.DispensingValue ELSE 0.00 END, 2),
+            COALESCE(pt.ExternalProcessedDateTime, pt.DateTimeEntered, @InvoiceIssueDate, SYSDATETIME())
+        FROM ClinicalGeniusSupplyChain.[dbo].[DianInvoiceLines] dil
+        LEFT JOIN ClinicalGeniusSupplyChain.[dbo].[PatientTransactions] pt
+            ON pt.TransactionGuid = dil.TransactionGuid
+           AND pt.Facility = @FacilityId
+        WHERE dil.InvoiceGuid = @InvoiceGuid;
 
-        -- 2. Resolve Visit context, Provider REPS/NIT, Principal/CIE-11 Diagnoses, and Claim PayerType
+        -- 3. Resolve Visit Location, Provider REPS/NIT, CIE-10 Diagnoses, PayerType, CUCON, and SOAT RegistroSIRAS
         SELECT TOP (1)
             @VisitLocationId = pv.LocationId,
-            @VisitPatientId = pv.PatientId,
-            @CodigoVIDA = NULLIF(LTRIM(RTRIM(pv.IHCE_VIDACode)), N''),
-            @SOATRegistryId = NULLIF(LTRIM(RTRIM(pv.SOATRegistryId)), N''),
-            @FinalidadTecnologia = CASE
-                WHEN LEN(LTRIM(RTRIM(ISNULL(pv.mdlAdmit_AmbulanceID, N'')))) = 2
-                     AND LTRIM(RTRIM(pv.mdlAdmit_AmbulanceID)) NOT LIKE N'%[^0-9]%'
-                THEN CAST(LTRIM(RTRIM(pv.mdlAdmit_AmbulanceID)) AS VARCHAR(10))
-                ELSE '44'
-            END
-        FROM ClinicalGeniusEhr.dbo.PatientVisits pv
+            @PatientId       = COALESCE(NULLIF(LTRIM(RTRIM(pv.PatientId)), N''), @PatientId)
+        FROM ClinicalGeniusEhr.[dbo].[PatientVisits] pv
         WHERE pv.PatientVisitUniqueId = @PatientVisit;
 
-        IF @@ROWCOUNT = 0
-            THROW 50007, N'Validation Failure: Linked PatientVisit was not found in ClinicalGeniusEhr.dbo.PatientVisits.', 1;
-
-        SET @EffectivePatientId = COALESCE(NULLIF(LTRIM(RTRIM(@VisitPatientId)), N''), NULLIF(LTRIM(RTRIM(@PatientId)), N''));
-
         SELECT TOP (1)
-            @CodPrestador = LEFT(NULLIF(LTRIM(RTRIM(hsp.NPI)), N''), 20),
+            @CodPrestador          = CAST(LEFT(NULLIF(LTRIM(RTRIM(hsp.NPI)), N''), 12) AS VARCHAR(12)),
             @NumDocumentoPrestador = LEFT(NULLIF(LTRIM(RTRIM(hsp.TaxID)), N''), 20)
-        FROM ClinicalGeniusEhr.dbo.Hospitals hsp
+        FROM ClinicalGeniusEhr.[dbo].[Hospitals] hsp
         WHERE (hsp.HospitalGuid = @FacilityId OR hsp.AlternateHospitalGuid = @FacilityId)
         ORDER BY
-            CASE WHEN @VisitLocationId IS NOT NULL AND hsp.LocationId = @VisitLocationId THEN 1 ELSE 2 END ASC,
-            hsp.HospitalGuid ASC;
+            CASE WHEN @VisitLocationId IS NOT NULL AND hsp.LocationId = @VisitLocationId THEN 1 ELSE 2 END ASC;
 
-        SET @CodPrestador = ISNULL(@CodPrestador, N'110010999901');
+        SET @CodPrestador          = ISNULL(@CodPrestador, '110010999901');
         SET @NumDocumentoPrestador = ISNULL(@NumDocumentoPrestador, N'900123456');
 
-        SELECT TOP (1)
-            @ResolvedPrincipalDiagnosis = LEFT(NULLIF(LTRIM(RTRIM(prob.ProblemCode)), ''), 10),
-            @ResolvedPrincipalDiagnosisCIE11 = NULLIF(LTRIM(RTRIM(prob.ICD11Code)), ''),
-            @ResolvedNomPrincipalCIE11 = NULLIF(LTRIM(RTRIM(prob.ICD11Description)), N''),
-            @ResolvedRelatedDiagnosis1CIE11 = NULLIF(LTRIM(RTRIM(prob.ICD11RelatedCode)), ''),
-            @ResolvedNomRelated1CIE11 = NULLIF(LTRIM(RTRIM(prob.ICD11RelatedDescription)), N''),
-            @ResolvedComplicationCIE11 = NULLIF(LTRIM(RTRIM(prob.ICD11ComplicationCode)), ''),
-            @ResolvedNomComplicationCIE11 = NULLIF(LTRIM(RTRIM(prob.ICD11ComplicationDescription)), N'')
-        FROM ClinicalGeniusEhr.dbo.PatientProblems prob
-        WHERE prob.PatientVisit = @PatientVisit
-          AND prob.Status = N'Active'
-        ORDER BY
-            CASE
-                WHEN prob.ProblemType = N'Principal Diagnosis' THEN 1
-                WHEN prob.ProblemType = N'Discharge Diagnosis' THEN 2
-                WHEN prob.ProblemType = N'Final Diagnosis'     THEN 3
-                WHEN prob.ProblemType = N'Working Diagnosis'   THEN 4
-                WHEN prob.ProblemType = N'Admitting Diagnosis' THEN 5
-                ELSE 6
-            END ASC,
-            prob.ProblemDateTimeDocumented DESC,
-            prob.ProblemGuid ASC;
+        -- Resolve CIE-10 Principal, Related, Complication, and TipoDiagnostico from PatientProblemList
+        ;WITH RawVisitProblems AS (
+            SELECT
+                prob.RecId,
+                prob.ProblemDateTimeDocumented,
+                UPPER(REPLACE(REPLACE(LTRIM(RTRIM(prob.ProblemCode)), N'.', N''), N' ', N'')) AS StrippedCode,
+                CASE
+                    WHEN prob.ProblemType IN (N'Complication', N'Complicación', N'Surgical Complication')
+                      OR prob.ProblemTypeCode IN (N'COMPLICATION', N'COMP')
+                    THEN 'COMPLICATION'
+                    ELSE 'CLINICAL'
+                END AS RoleBucket,
+                CASE
+                    WHEN prob.ProblemType IN (N'Principal Diagnosis', N'Diagnóstico Principal', N'Primary Diagnosis') THEN 1
+                    WHEN prob.ProblemType IN (N'Discharge Diagnosis', N'Diagnóstico de Egreso') THEN 2
+                    WHEN prob.ProblemType IN (N'Final Diagnosis', N'Diagnóstico Final') THEN 3
+                    WHEN prob.ProblemType IN (N'Working Diagnosis', N'Diagnóstico de Trabajo') THEN 4
+                    WHEN prob.ProblemType IN (N'Admitting Diagnosis', N'Diagnóstico de Ingreso') THEN 5
+                    ELSE 6
+                END AS PriorityRank,
+                CASE
+                    WHEN LTRIM(RTRIM(ISNULL(prob.Classification, N''))) IN (N'01', N'02', N'03')
+                        THEN CAST(LTRIM(RTRIM(prob.Classification)) AS VARCHAR(5))
+                    WHEN LTRIM(RTRIM(ISNULL(prob.ProblemTypeCode, N''))) IN (N'01', N'02', N'03')
+                        THEN CAST(LTRIM(RTRIM(prob.ProblemTypeCode)) AS VARCHAR(5))
+                    WHEN prob.Classification LIKE N'%Repetid%'
+                      OR prob.Classification LIKE N'%Chronic%'
+                      OR prob.Classification LIKE N'%Crónic%'
+                      OR prob.Classification LIKE N'%Recurrent%'
+                        THEN '03'
+                    WHEN prob.Classification LIKE N'%Confirm%'
+                      OR prob.ProblemType IN (
+                          N'Principal Diagnosis', N'Diagnóstico Principal', N'Primary Diagnosis',
+                          N'Discharge Diagnosis', N'Diagnóstico de Egreso',
+                          N'Final Diagnosis', N'Diagnóstico Final'
+                      )
+                        THEN '02'
+                    ELSE '01'
+                END AS DerivedTipoDiagnostico
+            FROM ClinicalGeniusEhr.[dbo].[PatientProblemList] prob
+            WHERE prob.PatientVisit = @PatientVisit
+              AND (
+                  prob.ProblemStatus IN (N'Active', N'Activo')
+                  OR prob.ProblemStatusCode IN (N'Active', N'A', N'55561003')
+              )
+              AND NULLIF(LTRIM(RTRIM(prob.ProblemCode)), N'') IS NOT NULL
+              AND ISNULL(prob.ProblemCodeSystemName, N'') NOT LIKE N'%11%'
+              AND ISNULL(prob.Vocabulary, N'') NOT LIKE N'%11%'
+              AND ISNULL(prob.ProblemCodeSystem, N'') NOT LIKE N'%icd11%'
+        ),
+        NormalizedProblems AS (
+            SELECT
+                CAST(
+                    CASE
+                        WHEN LEN(StrippedCode) = 3 THEN StrippedCode + N'X'
+                        ELSE LEFT(StrippedCode, 10)
+                    END AS VARCHAR(10)
+                ) AS NormalizedCIE10,
+                RoleBucket,
+                PriorityRank,
+                DerivedTipoDiagnostico,
+                ProblemDateTimeDocumented,
+                RecId,
+                ROW_NUMBER() OVER (
+                    PARTITION BY
+                        RoleBucket,
+                        CASE WHEN LEN(StrippedCode) = 3 THEN StrippedCode + N'X' ELSE LEFT(StrippedCode, 10) END
+                    ORDER BY PriorityRank ASC, ProblemDateTimeDocumented DESC, RecId DESC
+                ) AS CodeDupRank
+            FROM RawVisitProblems
+            WHERE StrippedCode <> N''
+        ),
+        RankedProblems AS (
+            SELECT
+                NormalizedCIE10,
+                RoleBucket,
+                DerivedTipoDiagnostico,
+                ROW_NUMBER() OVER (
+                    PARTITION BY RoleBucket
+                    ORDER BY PriorityRank ASC, ProblemDateTimeDocumented DESC, RecId DESC
+                ) AS RoleSeq
+            FROM NormalizedProblems
+            WHERE CodeDupRank = 1
+        )
+        SELECT
+            @ResolvedPrincipalDiagnosis = MAX(CASE WHEN RoleBucket = 'CLINICAL'     AND RoleSeq = 1 THEN NormalizedCIE10 END),
+            @ResolvedTipoDiagnostico    = MAX(CASE WHEN RoleBucket = 'CLINICAL'     AND RoleSeq = 1 THEN DerivedTipoDiagnostico END),
+            @ResolvedRelatedDiagnosis   = MAX(CASE WHEN RoleBucket = 'CLINICAL'     AND RoleSeq = 2 THEN NormalizedCIE10 END),
+            @ResolvedComplication       = MAX(CASE WHEN RoleBucket = 'COMPLICATION' AND RoleSeq = 1 THEN NormalizedCIE10 END)
+        FROM RankedProblems;
 
         SET @ResolvedPrincipalDiagnosis = ISNULL(@ResolvedPrincipalDiagnosis, 'R69X');
+        SET @ResolvedTipoDiagnostico    = ISNULL(@ResolvedTipoDiagnostico, '01');
 
-        SELECT TOP (1)
-            @ResolvedPayerType = COALESCE(NULLIF(LTRIM(RTRIM(pyr.PayerType)), ''), '01'),
-            @ClaimCopay = ROUND(ISNULL(pyc.Copay, 0.00), 2),
-            @ClaimCoinsurance = ROUND(ISNULL(pyc.MedicalCoinsurance, 0.00), 2)
-        FROM [dbo].[PayerClaims] pyc
-        LEFT JOIN ClinicalGeniusEhr.dbo.PatientPayers ppy
-            ON ppy.PatientPayerGuid = pyc.PayerGuid
-        LEFT JOIN [dbo].[InsurancePlans] isp
-            ON isp.PlanGuid = ppy.PayerPlan
-        LEFT JOIN [dbo].[InsuranceContracts] isc
-            ON isc.ContractGuid = isp.ContractGuid
-        LEFT JOIN [dbo].[Payers] pyr
-            ON pyr.PayerGuid = isc.PayerGuid
-        WHERE (pyc.ClaimGuid = @ClaimGuid OR pyc.PatientVisit = @PatientVisit)
-        ORDER BY
-            CASE WHEN pyc.ClaimGuid = @ClaimGuid THEN 1 ELSE 2 END ASC,
-            pyc.BatchNumber ASC;
+        -- Resolve PayerType and SIIFA CUCON (Self-Pay 'Patient' maps directly to TipoUsuario '12' Particular)
+        IF @IsSelfPay = 1
+        BEGIN
+            SET @ResolvedPayerType = '12';
+            SET @ResolvedCUCON     = NULL;
+            SET @ClaimCopay        = 0.00;
+        END
+        ELSE
+        BEGIN
+            SELECT TOP (1)
+                @ResolvedPayerType = CAST(LEFT(COALESCE(NULLIF(LTRIM(RTRIM(pyr.PayerType)), ''), '01'), 5) AS VARCHAR(5)),
+                @ResolvedCUCON     = CAST(LEFT(LOWER(NULLIF(LTRIM(RTRIM(isc.CUCON)), N'')), 64) AS VARCHAR(64)),
+                @ClaimCopay        = ROUND(ISNULL(pyc.Copay, 0.00), 2)
+            FROM ClinicalGeniusSupplyChain.[dbo].[PayerClaims] pyc
+            LEFT JOIN ClinicalGeniusEhr.[dbo].[PatientPayers] ppy
+                ON ppy.PatientPayerGuid = pyc.PayerGuid
+            LEFT JOIN ClinicalGeniusSupplyChain.[dbo].[InsurancePlans] isp
+                ON isp.PlanGuid = ppy.PayerPlan
+            LEFT JOIN ClinicalGeniusSupplyChain.[dbo].[InsuranceContracts] isc
+                ON isc.ContractGuid = isp.ContractGuid
+            LEFT JOIN ClinicalGeniusSupplyChain.[dbo].[Payers] pyr
+                ON pyr.PayerGuid = COALESCE(isc.PayerGuid, isp.PayerGuid)
+            WHERE pyc.ClaimGuid = @ClaimGuid
+              AND pyc.FacilityId = @FacilityId;
+        END
 
-        SET @IsSOATPolicyholder = CASE WHEN @ResolvedPayerType = '10' THEN 1 ELSE 0 END;
-        SET @EffectiveCopayTotal = CASE
-            WHEN @InvoiceCopayOrCuota > 0.00 THEN @InvoiceCopayOrCuota
-            ELSE ROUND(@ClaimCopay + @ClaimCoinsurance, 2)
-        END;
+        SET @IsSOATPolicyholder = CASE WHEN @IsSelfPay = 0 AND @ResolvedPayerType = '10' THEN 1 ELSE 0 END;
+
+        IF @IsSOATPolicyholder = 1
+        BEGIN
+            SELECT TOP (1)
+                @SOATRegistryId = LEFT(NULLIF(LTRIM(RTRIM(acc.RegistroSIRAS)), N''), 60)
+            FROM ClinicalGeniusSupplyChain.[dbo].[Accident] acc
+            WHERE acc.PatientVisit = @PatientVisit
+              AND NULLIF(LTRIM(RTRIM(acc.RegistroSIRAS)), N'') IS NOT NULL
+            ORDER BY ISNULL(acc.ModifiedDate, acc.CreatedDate) DESC;
+        END
+
+        -- Strictly mirror DianInvoices.CopayOrCuotaAmount for exact FEV-RIPS parity
+        SET @EffectiveCopayTotal = @InvoiceCopayOrCuota;
         SET @DefaultConceptoRecaudo = CASE
             WHEN @EffectiveCopayTotal <= 0.00 THEN '05'
             WHEN @ClaimCopay > 0.00 THEN '01'
             ELSE '02'
         END;
 
-        -- 3. Lock and stamp transactions belonging strictly to this DIAN invoice batch
-        IF EXISTS (
-            SELECT 1
-            FROM [dbo].[PatientTransactions] pt WITH (UPDLOCK, HOLDLOCK)
-            WHERE pt.DIANInvoiceBatchId = @InvoiceGuid
-              AND pt.Facility = @FacilityId
-              AND pt.Status = N'Active'
-        )
-        BEGIN
-            SET @HasInvoiceStampedRows = 1;
-        END
-
+        -- 4. Stamp linked PatientTransactions with RIPSBatchId and workflow status
         UPDATE pt
         SET
-            pt.RIPSBatchId = @RipsGuid,
-            pt.CurrentWorkflowStatus = CASE
-                WHEN pt.TransactionType = N'Honorary' THEN N'Batched for RIPS'
-                ELSE ISNULL(NULLIF(LTRIM(RTRIM(pt.CurrentWorkflowStatus)), N''), N'Batched for RIPS')
-            END
-        OUTPUT
-            INSERTED.TransactionGuid,
-            INSERTED.PatientVisit,
-            INSERTED.SurgeryGuid,
-            INSERTED.TransactionType,
-            INSERTED.NetAmount,
-            INSERTED.DispensingValue,
-            INSERTED.TransactionQuantity,
-            INSERTED.ExternalProcessedDateTime,
-            INSERTED.DateTimeEntered,
-            INSERTED.CUMCode,
-            INSERTED.CupsCode
-        INTO @LockedTransactions
-        FROM [dbo].[PatientTransactions] pt WITH (UPDLOCK, ROWLOCK)
-        WHERE pt.Facility = @FacilityId
-          AND pt.Status = N'Active'
-          AND pt.RIPSBatchId IS NULL
-          AND (
-              (@HasInvoiceStampedRows = 1 AND pt.DIANInvoiceBatchId = @InvoiceGuid)
-              OR (
-                  @HasInvoiceStampedRows = 0
-                  AND pt.ClaimGuid = @ClaimGuid
-                  AND pt.DIANInvoiceBatchId IS NULL
-                  AND ISNULL(pt.NetAmount, 0) > 0
-                  AND (
-                      ISNULL(pt.TransactionType, N'') <> N'Honorary'
-                      OR pt.CurrentWorkflowStatus IN (N'Approved', N'Batched for DIAN')
-                  )
-              )
-          );
+            pt.RIPSBatchId           = @EffectiveRipsGuid,
+            pt.CurrentWorkflowStatus = N'Batched for RIPS'
+        FROM ClinicalGeniusSupplyChain.[dbo].[PatientTransactions] pt WITH (UPDLOCK, ROWLOCK)
+        INNER JOIN @InvoiceServiceLines isl
+            ON isl.LinkedTransactionGuid = pt.TransactionGuid
+        WHERE isl.LinkedTransactionGuid IS NOT NULL
+          AND pt.Facility = @FacilityId;
 
-        IF NOT EXISTS (SELECT 1 FROM @LockedTransactions)
-            THROW 50008, N'Validation Failure: No eligible unbatched transactions were found for this DIAN invoice.', 1;
-
-        -- 4. Insert RIPS Master Transaction Header
-        INSERT INTO [dbo].[RipsTransactions] (
-            RipsGuid, InvoiceGuid, FacilityId, NumFactura, CodPrestador, NumDocumentoPrestador
+        -- 5. Insert RIPS Master Transaction Header (including SIIFA CUCON when applicable)
+        INSERT INTO ClinicalGeniusSupplyChain.[dbo].[RipsTransactions] (
+            RipsGuid, InvoiceGuid, FacilityId, NumFactura, CodPrestador, NumDocumentoPrestador, CUCON
         )
         VALUES (
-            @RipsGuid,
+            @EffectiveRipsGuid,
             @InvoiceGuid,
             @FacilityId,
             @InvoiceNumber,
             @CodPrestador,
-            @NumDocumentoPrestador
+            @NumDocumentoPrestador,
+            @ResolvedCUCON
         );
 
-        -- 5. Insert RIPS User Profile (prioritizing legal document PtSSN and selected primary address)
-        INSERT INTO [dbo].[RipsUsuarios] (
-            RipsGuid, TipoIdentificacion, NumIdentificacion, TipoUsuario, FechaNacimiento, CodSexo,
+        -- 6. Insert RIPS User Profile (PrimaryIdNumber -> TipoIdentificacion, PtSSN -> NumIdentificacion)
+        INSERT INTO ClinicalGeniusSupplyChain.[dbo].[RipsUsuarios] (
+            RipsUserGuid, RipsGuid, TipoIdentificacion, NumIdentificacion, TipoUsuario, FechaNacimiento, CodSexo,
             CodMunicipioResidencia, ZonaTerritorioResidencia, CodPaisOrigen, RegistroSIRAS
         )
         SELECT TOP (1)
-            @RipsGuid,
-            COALESCE(NULLIF(LTRIM(RTRIM(pt.PrimaryIdNumber)), ''), 'CC'),
-            COALESCE(
-                NULLIF(LTRIM(RTRIM(pt.PtSSN)), ''),
-                NULLIF(LTRIM(RTRIM(pt.MedicalRecordNumber)), ''),
-                '1001'
+            @RipsUserGuid,
+            @EffectiveRipsGuid,
+            CAST(LEFT(COALESCE(NULLIF(LTRIM(RTRIM(ptb.PrimaryIdNumber)), ''), 'CC'), 5) AS VARCHAR(5)),
+            LEFT(
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(ptb.PtSSN)), ''),
+                    NULLIF(LTRIM(RTRIM(ptb.MedicalRecordNumber)), ''),
+                    '1001'
+                ),
+                20
             ),
             @ResolvedPayerType,
-            pt.PatientDOB,
+            CAST(ISNULL(ptb.PatientDOB, '1900-01-01') AS DATE),
             CASE
-                WHEN pt.PatientSex LIKE 'M%' THEN 'M'
-                WHEN pt.PatientSex LIKE 'F%' THEN 'F'
+                WHEN ptb.PatientSex LIKE 'M%' THEN 'M'
+                WHEN ptb.PatientSex LIKE 'F%' THEN 'F'
                 ELSE 'I'
             END,
-            COALESCE(adx.MunicipalityCode, '11001'),
+            CAST(LEFT(COALESCE(adx.MunicipalityCode, '11001'), 10) AS VARCHAR(10)),
             COALESCE(adx.ResidencyZone, '01'),
-            COALESCE(adx.CountryOfOrigin, '170'),
+            LEFT(COALESCE(adx.CountryOfOrigin, N'170'), 3),
             CASE
-                WHEN @IsSOATPolicyholder = 1 THEN COALESCE(@SOATRegistryId, N'PENDING-SIRAS')
+                WHEN @IsSOATPolicyholder = 1 THEN @SOATRegistryId
                 ELSE NULL
             END
-        FROM ClinicalGeniusEhr.dbo.PatientTable pt
+        FROM ClinicalGeniusEhr.[dbo].[PatientTable] ptb
         OUTER APPLY (
             SELECT TOP (1)
                 NULLIF(LTRIM(RTRIM(adr.BarangayCode)), '') AS MunicipalityCode,
-                NULLIF(LTRIM(RTRIM(adr.CountryCode)), '') AS CountryOfOrigin,
+                CASE
+                    WHEN LEN(LTRIM(RTRIM(ISNULL(adr.CountryCode, N'')))) = 3
+                         AND LTRIM(RTRIM(adr.CountryCode)) NOT LIKE N'%[^0-9]%'
+                    THEN LTRIM(RTRIM(adr.CountryCode))
+                    ELSE NULL
+                END AS CountryOfOrigin,
                 CASE
                     WHEN LTRIM(RTRIM(adr.County)) IN ('Urbana', 'U', '1', '01') THEN '01'
                     WHEN LTRIM(RTRIM(adr.County)) IN ('Rural', 'R', '2', '02') THEN '02'
                     ELSE '01'
                 END AS ResidencyZone
-            FROM ClinicalGeniusEhr.dbo.PatientAddresses adr
-            WHERE (adr.Patientid = pt.RecordUniqueId OR adr.Patientid = @EffectivePatientId)
+            FROM ClinicalGeniusEhr.[dbo].[PatientAddresses] adr
+            WHERE adr.Patientid = ptb.RecordUniqueId
               AND adr.Active = 1
             ORDER BY adr.Selected DESC, adr.BarangayCode DESC
         ) adx
-        WHERE @EffectivePatientId IS NOT NULL
-          AND (pt.RecordUniqueId = @EffectivePatientId OR pt.PatientId = @EffectivePatientId)
-        ORDER BY
-            CASE WHEN pt.RecordUniqueId = @EffectivePatientId THEN 1 ELSE 2 END ASC,
-            pt.RecordUniqueId DESC;
+        WHERE ptb.RecordUniqueId = @PatientId;
 
-        IF @@ROWCOUNT = 0
-            THROW 50009, N'Validation Failure: Patient demographic record was not found for RipsUsuarios.', 1;
-
-        -- 6. Insert RipsServicios (isolating Base Cost vs. Dispensing Fee and allocating ValorCuota)
+        -- 7. Insert RipsServicios directly from DianInvoiceLines amounts with two-pass ValorCuota parity
         ;WITH ServiceBase AS (
             SELECT
-                pt.TransactionGuid,
+                isl.LineNumber,
+                isl.ServiceTransactionGuid AS TransactionGuid,
                 CASE
-                    WHEN pt.TransactionType IN (N'Surgery', N'Procedure', N'BundleMaster', N'Honorary', N'RoomRights', N'Laboratory', N'Imaging') THEN N'Procedimientos'
-                    WHEN pt.TransactionType = N'Medication' THEN N'Medicamentos'
-                    ELSE N'OtrosServicios'
+                    WHEN isl.LineType IN ('Consultation', 'Consulta', 'OutpatientVisit') THEN 'Consultas'
+                    WHEN isl.LineType IN ('Surgery', 'Procedure', 'BundleMaster', 'Honorary', 'RoomRights', 'Laboratory', 'Imaging') THEN 'Procedimientos'
+                    WHEN isl.LineType = 'Medication' THEN 'Medicamentos'
+                    ELSE 'OtrosServicios'
                 END AS ServiceCategory,
+                LEFT(isl.ItemCode, 20) AS CodServicio,
+                ROUND(isl.Quantity, 2) AS RawCantidad,
+                isl.LineNetAmount AS LineInclusiveAmount,
                 CASE
-                    WHEN pt.TransactionType = N'Medication' THEN COALESCE(NULLIF(LTRIM(RTRIM(pt.CUMCode)), N''), NULLIF(LTRIM(RTRIM(pt.CupsCode)), N''))
-                    ELSE COALESCE(NULLIF(LTRIM(RTRIM(pt.CupsCode)), N''), NULLIF(LTRIM(RTRIM(pt.CUMCode)), N''))
-                END AS CodServicio,
-                ISNULL(pt.TransactionQuantity, 0.0000) AS Cantidad,
-                ROUND(CASE WHEN ISNULL(pt.NetAmount, 0.00) > 0.00 THEN pt.NetAmount ELSE 0.00 END, 2) AS LineInclusiveAmount,
-                ROUND(
-                    CASE
-                        WHEN ISNULL(pt.DispensingValue, 0.00) <= 0.00 THEN 0.00
-                        WHEN pt.DispensingValue > ISNULL(pt.NetAmount, 0.00)
-                        THEN CASE WHEN ISNULL(pt.NetAmount, 0.00) > 0.00 THEN pt.NetAmount ELSE 0.00 END
-                        ELSE pt.DispensingValue
-                    END,
-                    2
-                ) AS ValorDispensacion,
-                COALESCE(pt.ExternalProcessedDateTime, pt.DateTimeEntered, @InvoiceIssueDate, SYSDATETIME()) AS FechaPrestacion,
+                    WHEN isl.DispensingValue <= 0.00 THEN 0.00
+                    WHEN isl.DispensingValue > isl.LineNetAmount THEN isl.LineNetAmount
+                    ELSE isl.DispensingValue
+                END AS ValorDispensacion,
+                isl.FechaPrestacion,
                 CASE
-                    WHEN LEN(LTRIM(RTRIM(ISNULL(pv_line.mdlAdmit_AmbulanceID, N'')))) = 2
-                         AND LTRIM(RTRIM(pv_line.mdlAdmit_AmbulanceID)) NOT LIKE N'%[^0-9]%'
-                    THEN CAST(LTRIM(RTRIM(pv_line.mdlAdmit_AmbulanceID)) AS VARCHAR(10))
+                    WHEN isl.LineType IN ('Consultation', 'Consulta', 'OutpatientVisit', 'Laboratory', 'Imaging') THEN '15'
+                    WHEN isl.LineType IN ('Surgery', 'Procedure', 'BundleMaster', 'Honorary', 'RoomRights') THEN '16'
                     ELSE @FinalidadTecnologia
                 END AS LineFinalidad
-            FROM @LockedTransactions pt
-            LEFT JOIN ClinicalGeniusEhr.dbo.PatientVisits pv_line
-                ON pv_line.PatientVisitUniqueId = pt.PatientVisit
+            FROM @InvoiceServiceLines isl
         ),
-        CopayWaterfall AS (
+        ServicePillars AS (
             SELECT
+                sb.LineNumber,
                 sb.TransactionGuid,
                 sb.ServiceCategory,
                 sb.CodServicio,
-                sb.Cantidad,
+                CASE WHEN sb.RawCantidad > 0.00 THEN sb.RawCantidad ELSE 1.00 END AS Cantidad,
                 ROUND(sb.LineInclusiveAmount - sb.ValorDispensacion, 2) AS ValorTotal,
                 sb.ValorDispensacion,
                 sb.LineInclusiveAmount,
-                ISNULL(
-                    SUM(sb.LineInclusiveAmount) OVER (
-                        ORDER BY sb.LineInclusiveAmount DESC, sb.TransactionGuid ASC
-                        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
-                    ),
-                    0.00
-                ) AS PriorCapacity,
+                ISNULL(SUM(ROUND(sb.LineInclusiveAmount - sb.ValorDispensacion, 2)) OVER (), 0.00) AS InvoiceValorTotalSum,
                 sb.FechaPrestacion,
                 sb.LineFinalidad
             FROM ServiceBase sb
         ),
+        CopayWaterfall AS (
+            SELECT
+                sp.LineNumber,
+                sp.TransactionGuid,
+                sp.ServiceCategory,
+                sp.CodServicio,
+                sp.Cantidad,
+                sp.ValorTotal,
+                sp.ValorDispensacion,
+                CASE
+                    WHEN @EffectiveCopayTotal <= sp.InvoiceValorTotalSum THEN @EffectiveCopayTotal
+                    ELSE sp.InvoiceValorTotalSum
+                END AS Pass1Target,
+                CASE
+                    WHEN @EffectiveCopayTotal > sp.InvoiceValorTotalSum
+                        THEN ROUND(@EffectiveCopayTotal - sp.InvoiceValorTotalSum, 2)
+                    ELSE 0.00
+                END AS Pass2Target,
+                ISNULL(
+                    SUM(sp.ValorTotal) OVER (
+                        ORDER BY sp.ValorTotal DESC, sp.LineInclusiveAmount DESC, sp.LineNumber ASC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                    ),
+                    0.00
+                ) AS PriorValorTotal,
+                ISNULL(
+                    SUM(sp.ValorDispensacion) OVER (
+                        ORDER BY sp.ValorTotal DESC, sp.LineInclusiveAmount DESC, sp.LineNumber ASC
+                        ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                    ),
+                    0.00
+                ) AS PriorDispensacion,
+                sp.FechaPrestacion,
+                sp.LineFinalidad
+            FROM ServicePillars sp
+        ),
         FinalServices AS (
             SELECT
+                cw.LineNumber,
                 cw.TransactionGuid,
                 cw.ServiceCategory,
                 cw.CodServicio,
                 cw.Cantidad,
-                CASE
-                    WHEN cw.Cantidad > 0 THEN ROUND(cw.ValorTotal / cw.Cantidad, 4)
-                    ELSE cw.ValorTotal
-                END AS ValorUnitario,
+                ROUND(cw.ValorTotal / cw.Cantidad, 2) AS ValorUnitario,
                 cw.ValorTotal,
                 cw.ValorDispensacion,
-                CASE
-                    WHEN @EffectiveCopayTotal <= 0.00 OR @EffectiveCopayTotal <= cw.PriorCapacity THEN 0.00
-                    WHEN (@EffectiveCopayTotal - cw.PriorCapacity) <= cw.LineInclusiveAmount
-                    THEN ROUND(@EffectiveCopayTotal - cw.PriorCapacity, 2)
-                    ELSE cw.LineInclusiveAmount
-                END AS ValorCuota,
+                ROUND(
+                    (CASE
+                        WHEN cw.Pass1Target <= 0.00 OR cw.Pass1Target <= cw.PriorValorTotal THEN 0.00
+                        WHEN (cw.Pass1Target - cw.PriorValorTotal) <= cw.ValorTotal
+                            THEN ROUND(cw.Pass1Target - cw.PriorValorTotal, 2)
+                        ELSE cw.ValorTotal
+                    END)
+                    +
+                    (CASE
+                        WHEN cw.Pass2Target <= 0.00 OR cw.Pass2Target <= cw.PriorDispensacion THEN 0.00
+                        WHEN (cw.Pass2Target - cw.PriorDispensacion) <= cw.ValorDispensacion
+                            THEN ROUND(cw.Pass2Target - cw.PriorDispensacion, 2)
+                        ELSE cw.ValorDispensacion
+                    END),
+                    2
+                ) AS ValorCuota,
                 cw.FechaPrestacion,
                 cw.LineFinalidad
             FROM CopayWaterfall cw
         )
-        INSERT INTO [dbo].[RipsServicios] (
-            RipsGuid, TransactionGuid, ServiceCategory, CodServicio, Cantidad,
+        INSERT INTO ClinicalGeniusSupplyChain.[dbo].[RipsServicios] (
+            RipsGuid, RipsUserGuid, TransactionGuid, ServiceCategory, CodServicio, Cantidad,
             ValorUnitario, ValorTotal, ValorDispensacion, ConceptoRecaudo, ValorCuota, FechaPrestacion,
             DiagnosticoPrincipal, DiagnosticoPrincipalCIE11, NomDiagnosticoPrincipalCIE11,
-            DiagnosticoRelacionado1CIE11, NomDiagnosticoRelacionado1CIE11,
-            ComplicacionCIE11, NomComplicacionCIE11,
-            FinalidadTecnologia, CodigoVIDA
+            DiagnosticoRelacionado, DiagnosticoRelacionado1CIE11, NomDiagnosticoRelacionado1CIE11,
+            Complicacion, ComplicacionCIE11, NomComplicacionCIE11,
+            FinalidadTecnologia, TipoDiagnostico, CodigoVIDA
         )
         SELECT
-            @RipsGuid,
+            @EffectiveRipsGuid,
+            @RipsUserGuid,
             fs.TransactionGuid,
             fs.ServiceCategory,
             fs.CodServicio,
@@ -423,22 +497,19 @@ BEGIN
             @ResolvedPrincipalDiagnosis,
             @ResolvedPrincipalDiagnosisCIE11,
             @ResolvedNomPrincipalCIE11,
+            @ResolvedRelatedDiagnosis,
             @ResolvedRelatedDiagnosis1CIE11,
             @ResolvedNomRelated1CIE11,
+            @ResolvedComplication,
             @ResolvedComplicationCIE11,
             @ResolvedNomComplicationCIE11,
             fs.LineFinalidad,
+            @ResolvedTipoDiagnostico,
             @CodigoVIDA
-        FROM FinalServices fs
-        ORDER BY fs.FechaPrestacion ASC, fs.TransactionGuid ASC;
+        FROM FinalServices fs;
 
         IF @TranCount = 0
             COMMIT TRANSACTION;
-
-        SELECT
-            @RipsGuid AS RipsGuid,
-            @InvoiceGuid AS InvoiceGuid,
-            @InvoiceNumber AS NumFactura;
     END TRY
     BEGIN CATCH
         IF @TranCount = 0 AND XACT_STATE() <> 0

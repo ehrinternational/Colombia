@@ -7,7 +7,7 @@
         <control type="label" label="Ubicación" span="2"/>
         <control type="select" name="selLocationGuid"
           span="4"
-          filter="Active=true,LocationName%Cirugía"
+          filter="Active=true"
           acctsvc="true"
           explicit="true"
           edit="true"

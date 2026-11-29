@@ -31,13 +31,13 @@
       set="PatientId=[PatientSearchResults]"
       provoke="PatientId"/>
   </row>
-  <row name="rowSaveNewPatient">
+  <row name="rowSaveNewPatient" reveal="[PatientId]=">
     <control type="button" name="SaveNewPatientButton" span="12" label="Paciente Nuevo" icon="cloud-upload"
+      confirm="Por favor confirme que quiere generar a este paciente nuevo."
       affector="PatientId"
       setaffector="RecordUniqueId"
       capture="PatientInfo" 
       action="save"
-      confirm="Por favor confirme que quiere generar a este paciente nuevo."
       datainsert="InsertPatient"/>
   </row>
   <row name="rowAdmitPatientUpdate" reveal="[PatientId]!">

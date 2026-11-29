@@ -95,7 +95,7 @@
         provoke="GetUnAcknowledgedOrders"/>
     </row>
     <row>
-      <control type="button"  name="btnLoadAdverseReactionECD" label="Reacción Adversa"
+    <control type="button"  name="btnLoadAdverseReactionECD" label="Reacción Adversa"
         reveal="[PatientId]!+[PatientVisitGuid]!"
         color="red" span="12"
         onclose="Advertencia: No ha guardado este documento. ¿Todavía quiere salir?"
@@ -107,26 +107,38 @@
         provoke="EREcdForms"/>
     </row>
     <row>
+      <control type="button"  name="btnLoadECD" label="Heridas y Ostomías"
+        reveal="[PatientId]!+[PatientVisitGuid]!"
+        color="orange" span="12"
+        onclose="Advertencia: No ha guardado este documento. ¿Todavía quiere salir?"
+        action="redirect|url" 
+        target="ecd/index.html" 
+        usesource="login"
+        mode="ecd"
+        append="ecdGuid=34a50d54-fc22-461c-b123-036c82d7e7da,patientid=[PatientId],patientvisit=[PatientVisitGuid],Department=[DepartmentGuidLookup]"
+        provoke="EREcdForms"/>
+    </row>
+    <row>
       <control type="button" name="btnTimeline"
         reveal="[PatientId]!+[PatientVisitGuid]!"
         span="12"
-        color="yellow" icon="time" 
+        color="blue" icon="time" 
         label="Cronograma"
         action="redirect|view"
         target="timeline"
         append="patientid=[PatientId],patientvisit=[PatientVisitGuid],distinct=true"/>
     </row>
     <row>
-    <control type="button" name="btnEmailPatient" reveal="[PatientId]!"
-      span="12" icon="envelope" label="Email"
-      preset="bmd_PatientId=[PatientId],
-      bmd_PatientFirstName=[Consult_PatientFirstName],
-      bmd_PatientMiddleName=[Consult_PatientMiddleName],
-      bmd_PatientLastName=[Consult_PatientLastName],
-      bmd_EmailAddress=[Consult_PatientEmail]"
-      trigger="grdEmailAndText,bmd_PatientAttachmentGuids"   
-      action="redirect" target="mdlSendWYSIWYGEmail"/>
+      <control type="button" name="btnEmailPatient" reveal="[PatientId]!"
+        span="12" icon="envelope" label="Email"
+        preset="bmd_PatientId=[PatientId],
+        bmd_PatientFirstName=[Consult_PatientFirstName],
+        bmd_PatientMiddleName=[Consult_PatientMiddleName],
+        bmd_PatientLastName=[Consult_PatientLastName],
+        bmd_EmailAddress=[Consult_PatientEmail]"
+        trigger="grdEmailAndText,bmd_PatientAttachmentGuids"   
+        action="redirect" target="mdlSendWYSIWYGEmail"/>
     </row>
-    <!-- AI buttons -->
-    <partial link="Partials/ColombiaPartialCLARAButtons.xml"/>
+    <!-- AI buttons 
+    <partial link="Partials/ColombiaPartialCLARAButtons.xml"/> -->
 </partial>

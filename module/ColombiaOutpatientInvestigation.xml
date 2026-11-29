@@ -133,7 +133,7 @@
           <partial link="Partials/ColombiaPartialConsultRequestsForPatientNoHospitals.xml"/>
           <partial link="./Partial/Grids/PartialLabOrdersWithScannedResultsNewEditAndExternalLabs.xml"/>
           <partial link="./Partial/Grids/PartialLabOrderResults.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingOrdersWithNewEditAndExternalLab.xml"/>
           <partial link="Partials/ColombiaPartialImagingReports.xml"/>
           <partial link="./Partial/Grids/PartialScannedImagingDocumentsInWindow.xml"/>

@@ -96,7 +96,7 @@
           <partial link="./Partial/Grids/PartialNursingNotesForPatientVisit.xml"/>
           <partial link="./Partial/Grids/PartialPatientLines.xml"/>
           <partial link="./Partial/Grids/PartialLabOrdersWithScannedResultsNewAndEdit.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialInpatientMedicationsWithTemplateNewAndAdminister.xml"/>
           <partial link="./Partial/Grids/PartialInpatientMedicationsCompleted.xml"/>
           <partial link="./Partial/Grids/PartialInpatientMedicationActiveAdministrations.xml"/>

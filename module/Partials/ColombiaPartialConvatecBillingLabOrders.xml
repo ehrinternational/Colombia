@@ -1,0 +1,52 @@
+﻿<partial>
+<control type="datagrid" label="Órdenes de Laboratorio" name="ERLabOrders"
+  option="Studies"
+  span="12" rows="5"
+  idle="[VisitSelect]=|reset"
+  datarequest="GetPatientLabTestOrdersByPatientVisit"
+  appendrequest="patientVisit=[VisitSelect]"
+  source="DateTimeOrdered,Status,OrderNumber,CPTDescription,OrderInstructions,OrderedByFullName"
+  sourcelabels="Fecha y Hora,Estatus,Orden,Pruebas de Laboratorio,Instrucciones,Ordenado por"
+  align="left|left|left|left|left|left|left|left"
+  translate="Status"
+  format="datetime"
+  sort="DateTimeOrdered=desc"
+  key="OrderGuid">
+  <control type="button" name="btnSetStatusToCompleted" label="Completo" showif="feature"
+    reveal="[[Status]]=Active"
+    confirm="Por favor, confirma que deseas marcar este pedido como completado."
+    action="save"
+    dataupdate="UpdatePatientLabTestOrderSetStatus"
+    appendupdate="OrderGuid=[[OrderGuid]],Status=Completed"
+    provoke="ERLabOrders"/>
+  <control type="button" name="btnSetStatusToActive" label="Activo" showif="feature"
+    reveal="[[Status]]=Completed"
+    action="save"
+    dataupdate="UpdatePatientLabTestOrderSetStatus"
+    appendupdate="OrderGuid=[[OrderGuid]],Status=Active"
+    provoke="ERLabOrders"/>
+ <control type="button" name="PrintSingleCopyLabOrders" 
+    reveal="[VisitSelect]!+(facilityData.HospitalName)%Shriners"
+    action="print"
+    mode="report" 
+    label="Receta Única" 
+    icon="print"
+    confirm="Recordatorio: Solo se imprimirán los órdenes para la visita actual."
+    append="id=d8a49da8644,UserId=(userName),UserName=(userName),CurrentDateTime=(dateTimeNow),FacilityId=(facilityData.HospitalGuid),PatientId=[PatientId],PatientVisitId=[VisitSelect]"/>
+  <control type="button" name="PrintLabOrdersTwoCopies" 
+    reveal="[VisitSelect]!"
+    action="print"
+    mode="report" 
+    label="Receta Múltiple" 
+    icon="print"
+    confirm="Recordatorio: Solo se imprimirán los órdenes para la visita actual."
+    append="id=3989ea7c458,UserId=(userName),UserName=(userName),CurrentDateTime=(dateTimeNow),FacilityId=(facilityData.HospitalGuid),PatientId=[PatientId],PatientVisitId=[VisitSelect]"/>
+  <control type="button" name="PrintLabOrder" 
+    action="print" 
+    showif="feature" 
+    mode="report" 
+    label="Receta Sola" 
+    icon="print"                 
+    append="id=098dc6bcfd8,UserName=(userName),CurrentDateTime=(dateTimeNow),FacilityId=(facilityData.HospitalGuid),PatientId=[PatientId],OrderGuid=[[OrderGuid]]" />
+  </control>
+</partial>

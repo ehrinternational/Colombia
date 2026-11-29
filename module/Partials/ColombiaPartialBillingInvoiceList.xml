@@ -1,0 +1,54 @@
+<partial>
+  <section type="tab" title="Lista de Facturación" name="tabInvoiceList" trigger="InvoiceList">  
+    <group>
+      <row showif="never">
+        <control type="button" name="BillingPatientSearch"
+          preset="PatientId=[PatientSearchResults]"
+          trigger="PatientId"
+          action="redirect" target="PatientTabModal"/>
+      </row>
+    </group>
+    <group name="grpInvoiceList">
+      <row>
+        <control type="buttongroup" span="4" name="InvoiceFilter"
+          source="Open,Closed,Submitted,Settled" 
+          sourcelabels="Abierta,Cerrado,En Proceso,Pagado"
+          default="Open"
+          provoke="btnRefreshInvoices2"/>   
+        <control type="date" name="dteInvoiceStartDate" span="2" default="(now)-7" required="true"/>
+        <control type="date" name="dteInvoiceEndDate" span="2" default="(now)+1" required="true"/>
+        <control type="label" label="Visitas" span="1"/>
+        <control type="buttongroup" name="btgVisitStatus" span="2" default="True"
+          source="True,False" mode="auto"
+          sourcelabels="Abierta,Todos"/>
+        <control type="button" name="btnRefreshInvoices2" action="trigger" span="1" label="" icon="refresh"
+          validate="grpInvoiceList"
+          trigger="InvoiceList"/>
+      </row>
+      <row>  
+         <control type="datagrid" label="Facturas" name="InvoiceList"          
+           searchable="true"    
+           action="redirect" 
+           target="PatientTabModal" 
+           span="12" rows="20"           
+           acctsvcreq="true"            
+           datarequest="GetPatientVisitsByFacilityUnsettled"
+           appendrequest="LocationId=(facilityData.LocationId),invoiceStatus=[InvoiceFilter],OpenVisit=[btgVisitStatus],StartDate=[dteInvoiceStartDate],EndDate=[dteInvoiceEndDate]"
+           source="ReadyForDischarge,HasOpenVisit,MRNNumber,FirstAndLastName,InvoiceNumber,AdmitDateTime,DischargeDateTime,VisitType"
+           sourcelabels="Alta,Visita Abierta,Expediente,Nombre,Número,Admitido,Alta,Tipo" 
+           format="boolean|boolean||||date|date"
+           align="||left|left|left|left|left|left"
+           translate="VisitType"
+           key="PatientVisitUniqueId"
+           onselectset="PatientId=[[PatientId]],VisitSelect=[[PatientVisitUniqueId]]"
+           onselect="PatientId">
+          <control type="button" name="btnPatientSearch" icon="search" label="Buscar Pacientes"
+            action="redirect" target="mdlFindPatients"
+            preset="PatientSearchSource=29"/>
+           <control type="button" name="btnRefreshInvoices" action="trigger" label="Actualizar" icon="refresh"
+            trigger="btnRefreshInvoices2"/>
+         </control>         
+      </row>      
+    </group>   
+  </section>
+</partial>

@@ -1,0 +1,44 @@
+﻿<partial>
+  <!-- Scanned Documents -->
+  <control type="datagrid" label="Documentos Escaneados" name="WoundCare"
+    option="Wounds" rows="5"
+    searchable="true"
+    idle="[PatientId]=|reset"
+    filter="Type=Heridas"
+    datarequest="GetPatientImages"
+    appendrequest="patientId=[PatientId]"
+    source="DateEntered,Category,Type,FileName,EnteredByFullName,Status"
+    sourcelabels="Fecha y Hora,Tipo,Categoría,Documento,Ingresado por,Estatus"
+    align="|left|left|left|left|left"
+    format="datetime"
+    translate="Category,Status,Type"
+    sort="DateEntered=desc"
+    key="PhotoGuid"
+    action="redirect|url" 
+    target="printables/uploadviewer.html" 
+    usesource="login"
+    append="fileGuid=[[PhotoGuid]],fileType=[[FileType]]">
+    <!-- ?? Need to have new function to upload images  -->
+    <control type="button" name="btnTakeWoundPhoto" label="Foto" icon="camera" color="green"
+      reveal="[PatientId]!"
+      action="patientphoto" 
+      append="patientId=[PatientVisitGuid]"/> 
+    <!--Button to upload scanned documents-->
+    <control type="button"  name="btnScanWoundCare" 
+      label="Subir Documentos" 
+      icon="folder-open"
+      append="patientId=[PatientId],patientVisit=[PatientVisitGuid]"
+      action="upload" 
+      filter="pdf,jpg,jpeg,png"
+      provoke="WoundCare"/>
+    <control type="button" name="btnCancelWoundCare" label="Cancelar" icon="remove"
+      showif="feature"
+      confirm="Por favor, confirme que desea cancelar este documento escaneado."
+      action="save"
+      affector="none"
+      acctsvc="true"
+      dataupdate="UpdatePatientImages"
+      appendupdate="PhotoGuid=[[PhotoGuid]],status=Canceled"
+      provoke="WoundCare"/>
+  </control>
+</partial>

@@ -1,6 +1,6 @@
 <partial>
   <!-- New patient charges for billing module -->
-  <section type="tabmodal" title="Cargos del Visita" name="mdlNewPatientCharge" badge="none" size="small">
+  <section type="tabmodal" title="Cargos de la Visita" name="mdlNewPatientCharge" badge="none" size="small">
     <group>
       <row>
         <control type="hidden" name="NewChargeGuid"
@@ -14,7 +14,7 @@
           acctsvcreq="true"
           datarequest="GetItemByItemGuid"
           appendrequest="itemMasterGuid=[Ncg_ItemMasterGuid]"
-          inject="subItemInfo"
+          set="[Ncg_Inventory]=[[Inventory]]"
           provoke="[[Inventory]]=true;GetInventoryLocationName"/>
         <control type="hidden" name="GetInventoryLocationName"
           acctsvcreq="true"
@@ -32,6 +32,7 @@
           searchable="true"
           acctsvc="true"
           term="searchCriteria"
+          filter="RelatedTable="
           datasource="GetItemMasterItemsBySearchCriteria"
           append="patientChargeable=true"
           source="ItemName,ItemMasterGuid"
@@ -58,11 +59,7 @@
       <row>    
         <control type="label" label="Artículo" span="3"/>
         <control type="textarea" span="9" name="Ncg_ItemName" readonly="true" rows="1"/>
-      </row>
-      <row>
-        <control type="label" span="3" label="Descripción"/>
-        <control type="textarea" span="9" name="Ncg_ItemDescription" readonly="true" rows="1"/>
-      </row>     
+      </row>    
     </subset>
     <subset bgcolor="white">
       <row>
@@ -125,7 +122,7 @@
            acctsvc="true"
            source="UnitOfMeasure,UOMGuid"
            datasource="GetUnitsOfMeasure"/>
-        <control type="label" label="Gross" span="2"/>
+        <control type="label" label="Bruto" span="2"/>
         <control type="calc" name="Ncg_TotalChargeAmount" span="3" format="0,000"  
           source="Ncg_TransactionQuantity*Ncg_PerItemChargeAmount"/>
       </row>

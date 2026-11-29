@@ -84,6 +84,10 @@
           <!-- Master Button: Saves Header, returns Guid, triggers batch loop -->
           <control type="button" name="btnGenerateCreditNote" label="Generar Nota Crédito" icon="cloud-upload"
             action="save" color="green"
+            confirmsvc="true"
+            confirmrequest="COLValidateDianNumberingResolution"
+            appendconfirm="SourceInvoiceGuid=[DianInvoiceGuid],DocumentType=91"
+            confirmresponse="ValidationStatus=Valid|No se encontró una resolución de numeración de la DIAN válida."
             confirm="Confirme que desea generar la Nota Crédito con las líneas ajustadas (marcadas en amarillo)."
             capture="grpCreditNoteHeaderInfo"
             affector="NewCreditNoteGuid"
@@ -129,7 +133,7 @@
         <control type="text" name="CN_UnitPrice" span="4" edit="true" required="true" format="0,000"/>
       </row>
        <row>
-        <control type="label" label="Gross" span="2"/>
+        <control type="label" label="Bruto" span="2"/>
         <control type="calc" name="CN_LineGrossAmount" span="4" format="0,000"
           source="CN_Quantity*CN_UnitPrice"/>
       </row>

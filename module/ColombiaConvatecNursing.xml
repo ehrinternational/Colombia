@@ -25,26 +25,12 @@
     preset="DefaultPatientId=,DefaultOrderGuid=,ConsultCalendarType=ConsultVisit"
     trigger="ConsultVisit_selAppointmentTypeGuid"
     action="redirect" target="mdlConsultVisitCalendarAppointments"/>
-   <!-- Review My Biomedical work orders and insert a new work order -->
-   <headerbutton name="btnBiomedicalWorkOrder"
-    icon="edit" label="Equipo"
-    preset="WrkReq_DepartmentGuid=[DepartmentGuidLookup]"
-    trigger="grdMyMedicalDeviceWorkOrders"
-    action="redirect" target="mdlMyBiomedicalWorkOrderRequests"/>
-  <!-- Review My building work orders and insert a new work order -->
-   <headerbutton name="btnBuildingWorkOrder"
-    icon="edit" label="Mantenimiento"
-    preset="WrkReq_DepartmentGuid=[DepartmentGuidLookup]"
-    trigger="grdMyBuildingWorkOrders"
-    action="redirect" target="mdlMyBuildingWorkOrderRequests"/>
   <!-- Display list of patients by department -->
   <partial link="Partials/ColombiaPartialConvatecAdmittedPatientList.xml"/>
   <!-- Display a list of appointments for a date range -->
   <partial link="Partials/ColombiaPartialOutpatientAppointmentList.xml"/>
   <!-- Display a list of internal consult requests -->
   <partial link="Partials/ColombiaPartialInternalConsultRequestListByStatus.xml"/>
-  <!-- Inventory Patient charge of stock items -->
-  <partial link="../../ERPSpanish/module/Partials/PartialESPatientChargeStockItems.xml"/>
   <!-- Stock requisitions -->
   <partial link="../../ERPSpanish/module/Partials/PartialESStockRequests.xml"/>
   <!-- Inventory stock transfers -->
@@ -137,15 +123,14 @@
           provoke="ButtonGroupSelect2"/>
         <control type="buttongroup" name="ButtonGroupSelect" 
           edit="true" mode="auto" span="11" default="Nursing"
-          source="Nursing,Problems,Vitals,Physicians,Studies,Medication,Vaccines,Surgery,Documents" 
-          sourcelabels="Enfermería,Diagnósticos,Vitales,Médicos,Estudios,Medicamentos,Inmunizaciones,Procedimientos,Documentos" 
+          source="Nursing,Problems,Vitals,Physicians,Studies,Medication,Vaccines,Surgery,Wounds,Documents" 
+          sourcelabels="Enfermería,Diagnósticos,Vitales,Médicos,Estudios,Medicamentos,Inmunizaciones,Procedimientos,Heridas,Documentos" 
           provoke="ERGridList|options"/>
       </row>
       <row name="rowMedicalDataGrids" reveal="[ShowDataGrids]=Medical">
           <control name="ERGridList" affector="ButtonGroupSelect" type="options" span="12">
           <partial link="./Partial/Grids/PartialNursingOrdersWithNewAndManage.xml"/>
           <partial link="./Partial/Grids/PartialNursingOrdersCompleted.xml"/>
-          <partial link="./Partial/Grids/PartialInterdisciplinaryNotesForPatientWithAddNewNursingType.xml"/>
           <partial link="./Partial/Grids/PartialDiagnosisActiveForPatientNoAdd.xml"/>
           <partial link="./Partial/Grids/PartialDiagnosisHistoryForPatient.xml"/>
           <partial link="./Partial/Grids/PartialAllergiesWithNewAndEdit.xml"/>
@@ -157,7 +142,7 @@
           <partial link="Partials/ColombiaPartialServiceConsultRequestsForPatientWithAddAndEdit.xml"/>
           <partial link="./Partial/Grids/PartialLabOrdersWithScannedResultsNewEditAndExternalLabs.xml"/>
           <partial link="./Partial/Grids/PartialLabOrderResults.xml"/>
-          <partial link="./Partial/Grids/PartialPathologyOrdersByPatientNoEdit.xml"/>
+          <partial link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialImagingOrdersWithNewEditAndExternalLab.xml"/>
           <partial link="Partials/ColombiaPartialImagingReports.xml"/>
           <partial link="./Partial/Grids/PartialImagingOrderHistory.xml"/>
@@ -172,6 +157,7 @@
           <partial link="./Partial/Grids/PartialOutpatientMedicationsNoEdit.xml"/>
           <partial link="Partials/ColombiaPartialProcedureOrdersWithNewAndEdit.xml"/>
           <partial link="./Partial/Grids/PartialECDFormsWithNewAndEditWindowMode.xml"/>
+          <partial link="Partials/ColombiaPartialWoundCare.xml"/>
           <partial link="Partials/ColombiaPartialScannedDocumentsWithNewAndCancelInWindow.xml"/>
           <partial link="./Partial/Grids/PartialAdverseMedicationEventsNoEdit.xml"/>
           <partial link="./Partial/Grids/PartialInternalConsultRequestsForPatient.xml"/>
@@ -191,7 +177,7 @@
     <partial target="mdlMyBuildingWorkOrderRequests" link="Partials/ColombiaPartialMyBuildingWorkOrders.xml"/>
     <partial target="mdlMyBiomedicalWorkOrderRequests" link="Partials/ColombiaPartialMyBiomedicalWorkOrders.xml"/>
     <partial target="mdlNewMealOrder" link="./../Colombia/Module/Partials/ColombiaPartialNutritionMealOrderModal.xml"/>
-    <partial target="mdlInternalConsultModal" link="Partials/ColombiaPartialServiceConsultRequestNoEdit.xml"/>
+    <partial target="mdlInternalConsultModal" link="Partials/ColombiaPartialServiceConsultRequest.xml"/>
      <!-- Calendars -->
     <partial target="mdlConsultVisitCalendarAppointments" link="./Partial/Calendars/PartialCalendarConsultAppointmentsAsModal.xml"/>
     <partial target="mdlLabAppointments" link="./Partial/Calendars/PartialCalendarLabAsModal.xml"/>

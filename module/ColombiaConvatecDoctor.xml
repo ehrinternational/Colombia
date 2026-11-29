@@ -130,8 +130,8 @@
           provoke="ButtonGroupSelect2"/>
         <control type="buttongroup" name="ButtonGroupSelect" span="11"
           edit="true" mode="auto" default="Problems"
-          source="Problems,Vitals,Physicians,Studies,Medication,Vaccines,Surgery,Documents" 
-          sourcelabels="Diagnósticos,Vitales,Médicos,Estudios,Medicamentos,Inmunizaciones,Procedimientos,Documentos" 
+          source="Problems,Vitals,Physicians,Studies,Medication,Vaccines,Surgery,Wounds,Documents" 
+          sourcelabels="Diagnósticos,Vitales,Médicos,Estudios,Medicamentos,Inmunizaciones,Procedimientos,Heridas,Documentos" 
           provoke="ERGridList|options"/>
       </row>
       <row name="rowMedicalDataGrids" reveal="[ShowDataGrids]=Medical">
@@ -161,6 +161,7 @@
           <partial link="Partials/ColombiaPartialSurgeryListForPatientWithAdd.xml"/>
           <partial link="./Partial/Grids/PartialECDFormsWithNewAndEditWindowMode.xml"/>
           <partial link="Partials/ColombiaPartialScannedDocumentsWithNewAndCancelInWindow.xml"/>
+          <partial link="Partials/ColombiaPartialWoundCare.xml"/>
           <partial link="./Partial/Grids/PartialNursingNotesForPatientVisitAllTypesAsDocuments.xml"/>
           <partial link="./Partial/Grids/PartialPatientOrthoticsOrders.xml"/>
         </control>

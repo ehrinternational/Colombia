@@ -98,6 +98,10 @@
           <!-- Master Button: Saves Header, returns Guid, triggers the batch loop chain -->
           <control type="button" name="btnGenerateDebitNote" label="Generar Nota Débito" icon="cloud-upload"
             action="save" color="blue"
+            confirmsvc="true"
+            confirmrequest="COLValidateDianNumberingResolution"
+            appendconfirm="SourceInvoiceGuid=[DianInvoiceGuid],DocumentType=92"
+            confirmresponse="ValidationStatus=Valid|No se encontró una resolución de numeración de la DIAN válida."
             confirm="Confirme que desea generar la Nota Débito con las líneas agregadas o ajustadas."
             capture="grpDebitNoteHeaderInfo"
             affector="NewDebitNoteGuid"
@@ -150,7 +154,7 @@
         <control type="text" name="DN_UnitPrice" span="4" edit="true" required="true" format="0,000"/>
       </row>
       <row>
-        <control type="label" label="Gross" span="2"/>
+        <control type="label" label="Bruto" span="2"/>
         <control type="calc" name="DN_LineGrossAmount" span="4" format="0,000"
           source="DN_Quantity*DN_UnitPrice"/>
       </row>

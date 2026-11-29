@@ -1,0 +1,31 @@
+﻿<partial>
+  <!-- Procedure orders with new and edit -->
+  <control type="datagrid" label="Procedimientos" name="ERProcedures"
+    option="Procedures"
+    rows="5"
+    idle="[PatientId]=|reset"
+    datarequest="GetPatientProceduresByPatientVisit"
+    appendrequest="patientId=[PatientId],PatientVisit=[VisitSelect]"
+    source="DateTimeEntered,ProcedureStatus,OrderNumber,ProcedureDescription,OrderedByFullName"
+    sourcelabels="Fecha,Estatus,Folio,Procedimiento,Ordenado por"
+    align="||left|left|left"
+    translate="ProcedureStatus"
+    key="ProcedureGuid"
+    format="datetime">
+  <control type="button" name="btnUpdateProcedureStatusToCompleted" icon="edit" label="Completo"
+    reveal="[[ProcedureStatus]]=Active"
+    confirm="Por favor, confirma que deseas marcar este pedido como completado."
+    showif="feature"
+    action="save"
+    dataupdate="UpdatePatientProcedureRelatedProviderSetStatus"
+    appendupdate="procedureGuid=[[ProcedureGuid]],Status=Completed"
+    provoke="ERProcedures"/>
+  <control type="button" name="btnUpdateProcedureStatusToActive" icon="edit" label="Activo"
+    reveal="[[ProcedureStatus]]=Completed"
+    showif="feature"
+    action="save"
+    dataupdate="UpdatePatientProcedureRelatedProviderSetStatus"
+    appendupdate="procedureGuid=[[ProcedureGuid]],Status=Active"
+    provoke="ERProcedures"/>
+  </control>
+</partial>

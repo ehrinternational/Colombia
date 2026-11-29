@@ -889,7 +889,7 @@
           persist="true"
           acctsvc="true"
           acctsvcreq="true"
-          datarequest="GetItemMasterTypessByFacility"
+          datarequest="GetItemMasterTypesByFacility"
           datainsert="InsertItemMasterType"
           dataupdate="UpdateItemMasterType"
           source="Active,TypeCode,TypeDescription,IncomeAccountNumber,IncomeAccountName,ExpenseAccountNumber,ExpenseAccountName"

@@ -15,7 +15,7 @@
         datainsert="InsertSurgeryProcedure"
         appendinsert="[FileName]=SurgeryScheduling|SurgeryAdministration;SurgeryGuid=[SurgeryGuid]^SurgeryGuid=[SurgeryViewGuid]"
         dataupdate="UpdateSurgeryProcedure"
-        source="IncisionNumber,IsPrimary,ProcedureDescription,SurgeonName,AnesthesiologistName,Assistant1Name,Assistant2Name"
+        source="IncisionNumber,IsPrimary,ProcedureDescription,SurgeonFullName,AnesthesiologistName,Assistant1Name,Assistant2Name"
         sourcelabels="Incisión,Principal,Procedimiento,Cirujano,Anestesiólogo,1er Ayudante,2do Ayudante"
         align="right||left|left|left|left|left"
         format="|boolean"

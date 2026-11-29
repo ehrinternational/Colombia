@@ -6,8 +6,8 @@
   <partial link="Partials/ColombiaPartialBillingPatientList.xml"/>
   <!-- DIAN Invoices -->
   <partial link="Partials/ColombiaPartialDIANInvoiceList.xml"/>
-  <!-- Glosa List -->
-  <partial link="Partials/ColombiaPartialGlosaList.xml"/>
+  <!-- Dian numbering resolutions -->
+  <partial link="Partials/ColombiaPartialDIANNumberingResolutions.xml"/>
   <!-- Patient tabmodal -->
   <section type="tabmodal" name="PatientTabModal" title="Factura del Paciente" badge="none" size="large" provoke="InvoiceList">
     <group showif="never">
@@ -546,6 +546,10 @@
           reveal="Length(grdInvoiceErrors)=0+[hidQueryComplete]=True"
           icon="cloud-upload" label="Procesar Factura DIAN" color="green"
           confirm="Por favor, confirme que desea procesar esta factura DIAN."
+          confirmsvc="true"
+          confirmrequest="COLValidateDianNumberingResolution"
+          appendconfirm="DocumentType=01,PatientVisit=[VisitSelect],ClaimGuid=[hidTargetClaimGuid]"
+          confirmresponse="ValidationStatus=Valid|No se encontró una resolución de numeración de la DIAN válida."
           action="save"
           affector="none"
           acctsvc="true"

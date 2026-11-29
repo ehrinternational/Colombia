@@ -5,9 +5,8 @@
       <row>
         <!-- Select location to display -->
         <control type="label" label="Ubicación" span="2"/>
-        <control type="select" name="selLocationGuid"
-          span="4"
-          filter="Active=true,LocationName%Hospitalización"
+        <control type="select" name="selLocationGuid" span="4"
+          filter="Active=true"
           acctsvc="true"
           explicit="true"
           edit="true"

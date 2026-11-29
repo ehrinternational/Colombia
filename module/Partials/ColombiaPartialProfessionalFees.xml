@@ -41,7 +41,6 @@
         <control type="text" name="NewAmount" span="4" edit="true" required="true" injectname="PerItemChargeAmount" 
           format="0,000" 
           regex="^\d+(\.\d{1,4})?$"/>
-          
         <control type="label" label="Código de Justificación" span="3"/>
         <control type="text" name="ReasonCode" span="4" edit="true" 
           tooltip="Ej: Código de Glosa, rechazo DIAN, o modificador de tarifa" 
