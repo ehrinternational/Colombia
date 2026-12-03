@@ -1,22 +1,30 @@
-USE [ClinicalGeniusEhr];
+USE [ClinicalGeniusSupplyChain];
 GO
 SET ANSI_NULLS ON;
 GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
-ALTER PROCEDURE [dbo].[UpdateArrivalTicketStatus]
-    @TicketGuid   NVARCHAR(50),
-    @QueueStatus  VARCHAR(20)   = NULL,
-    @UserId       NVARCHAR(100) = NULL,
+IF OBJECT_ID(N'[odata].[UpdateArrivalTicketStatus]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[UpdateArrivalTicketStatus] AS RETURN 0;');
+GO
+
+ALTER PROCEDURE [odata].[UpdateArrivalTicketStatus]
+    @TicketGuid   NVARCHAR(100) = NULL,
+    @QueueStatus  NVARCHAR(20)  = NULL,
     @UpdatedBy    NVARCHAR(100) = NULL,
     @PatientVisit NVARCHAR(50)  = NULL,
-    @PatientId    NVARCHAR(50)  = NULL
+    @PatientId    NVARCHAR(50)  = NULL,
+    @UserId       NVARCHAR(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    UPDATE ClinicalGeniusEhr.[dbo].[PatientArrivalTickets] WITH (UPDLOCK, ROWLOCK)
+    SET @QueueStatus = NULLIF(LTRIM(RTRIM(@QueueStatus)), N'');
+    SET @UserId      = NULLIF(LTRIM(RTRIM(@UserId)), N'');
+    SET @UpdatedBy   = NULLIF(LTRIM(RTRIM(@UpdatedBy)), N'');
+
+    UPDATE ClinicalGeniusSupplyChain.[dbo].[PatientArrivalTickets] WITH (UPDLOCK, ROWLOCK)
     SET
         QueueStatus         = COALESCE(@QueueStatus, QueueStatus),
         PatientVisit        = COALESCE(NULLIF(@PatientVisit, N''), PatientVisit),

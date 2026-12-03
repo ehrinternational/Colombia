@@ -1,5 +1,5 @@
 <partial>
-    <control type="datagrid" label="Cargos del Paciente x" name="Charges_grdNewPatientCharges" rows="10"     
+    <control type="datagrid" label="Cargos del Paciente" name="Charges_grdNewPatientCharges" rows="10"     
       searchable="true" option="Charges" action="redirect" target="mdlNewPatientCharge"
       acctsvcreq="true" 
       idle="[VisitSelect]=|reset"

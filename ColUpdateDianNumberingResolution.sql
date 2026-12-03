@@ -5,6 +5,10 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+IF OBJECT_ID(N'[odata].[COLUpdateDianNumberingResolution]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLUpdateDianNumberingResolution] AS RETURN 0;');
+GO
+
 -- ==========================================================================================
 -- Procedure: [dbo].[COLUpdateDianNumberingResolution]
 -- Purpose:   Updates or soft-deletes a DIAN numbering resolution ('01', '91', '92') and
@@ -13,22 +17,22 @@ GO
 -- Target:    SQL Server 2014+
 -- ==========================================================================================
 
-ALTER PROCEDURE [dbo].[COLUpdateDianNumberingResolution]
+ALTER PROCEDURE [odata].[COLUpdateDianNumberingResolution]
     @ResolutionGuid   NVARCHAR(50),
     @FacilityId       NVARCHAR(50)  = NULL,
-    @DocumentType     VARCHAR(5)    = NULL,
+    @DocumentType     NVARCHAR(5)   = NULL,
     @Prefix           NVARCHAR(5)   = NULL,
     @ResolutionNumber NVARCHAR(50)  = NULL,
-    @RangeFrom        BIGINT        = NULL,
-    @RangeTo          BIGINT        = NULL,
-    @LastUsedNumber   BIGINT        = NULL,
-    @ValidFrom        DATE          = NULL,
-    @ValidTo          DATE          = NULL,
-    @TechnicalKey     NVARCHAR(128) = NULL,
-    @Environment      VARCHAR(10)   = NULL,
+    @RangeFrom        NVARCHAR(50)  = NULL,
+    @RangeTo          NVARCHAR(50)  = NULL,
+    @LastUsedNumber   NVARCHAR(50)  = NULL,
+    @ValidFrom        NVARCHAR(20)  = NULL,
+    @ValidTo          NVARCHAR(20)  = NULL,
+    @TechnicalKey     NVARCHAR(200) = NULL,
+    @Environment      NVARCHAR(10)  = NULL,
     @Description      NVARCHAR(200) = NULL,
-    @IsDefault        BIT           = NULL,
-    @Active           BIT           = NULL,
+    @IsDefault        NVARCHAR(10)  = NULL,
+    @Active           NVARCHAR(10)  = NULL,
     @UserId           NVARCHAR(100) = NULL
 AS
 BEGIN

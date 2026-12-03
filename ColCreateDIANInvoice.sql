@@ -5,23 +5,18 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- ==========================================================================================
--- Procedure: [dbo].[COLCreateDIANInvoice]
--- Purpose:   Locks eligible active billable PatientTransactions for an insurer ClaimGuid or
---            self-pay account (ClaimGuid = 'Patient' scoped to @PatientVisit), reconciles
---            UBL 2.1 financial pillars, allocates the next DIAN sequence, generates a new
---            @RipsGuid internally, and atomically chains COLCreateRipsRecord.
---            Assumes pre-flight validation via COLValidateDianNumberingResolution.
---            Emits no SELECT result sets for OData datainsert compatibility.
--- Target:    SQL Server 2014+
--- ==========================================================================================
+IF OBJECT_ID(N'[odata].[COLCreateDIANInvoice]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLCreateDIANInvoice] AS RETURN 0;');
+GO
 
-ALTER PROCEDURE [dbo].[COLCreateDIANInvoice]
-    @InvoiceGuid  NVARCHAR(50),
-    @FacilityId   NVARCHAR(50),
-    @PatientVisit NVARCHAR(50),
-    @ClaimGuid    NVARCHAR(50),
-    @UserId       NVARCHAR(100) = N'DianBillingEngine'
+ALTER PROCEDURE [odata].[COLCreateDIANInvoice]
+    @InvoiceGuid      NVARCHAR(100)=NULL,
+    @FacilityId       NVARCHAR(50)=null,
+    @PatientVisit     NVARCHAR(50)=null,
+    @ClaimGuid        NVARCHAR(50)=null,
+    @UserId           NVARCHAR(100) = N'DianBillingEngine',
+    @InvoicePrefix    NVARCHAR(5)   = N'FE',
+    @ResolutionNumber NVARCHAR(50)  = N'RES-DIAN-987654321'
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -46,8 +41,8 @@ BEGIN
     END;
 
     DECLARE @ResolutionGuid   NVARCHAR(50);
-    DECLARE @InvoicePrefix    NVARCHAR(5);
-    DECLARE @ResolutionNumber NVARCHAR(50);
+    --DECLARE @InvoicePrefix    NVARCHAR(5);
+    --DECLARE @ResolutionNumber NVARCHAR(50);
     DECLARE @RangeFrom        BIGINT;
     DECLARE @RangeTo          BIGINT;
     DECLARE @LastUsedNumber   BIGINT;
@@ -138,7 +133,7 @@ BEGIN
             LEFT JOIN ClinicalGeniusSupplyChain.[dbo].[Payers] pyr
                 ON pyr.PayerGuid = COALESCE(isc.PayerGuid, isp.PayerGuid)
             WHERE pyc.ClaimGuid = @EffectiveClaimGuid
-              AND pyc.FacilityId = @FacilityId;
+              AND pyc.Facility = @FacilityId;
 
             SET @DueDate = DATEADD(
                 DAY,
@@ -240,7 +235,6 @@ BEGIN
               )
           )
           AND Status = N'Active'
-          AND ISNULL(NoBill, 0) = 0
           AND ISNULL(NetAmount, 0) > 0
           AND DIANInvoiceBatchId IS NULL
           AND (
@@ -424,7 +418,7 @@ BEGIN
         FROM @CalculatedLines cl;
 
         -- 9. Atomically generate paired MinSalud FEV-RIPS record
-        EXEC ClinicalGeniusSupplyChain.[dbo].[COLCreateRipsRecord]
+        EXEC ClinicalGeniusSupplyChain.[odata].[COLCreateRipsRecord]
             @RipsGuid    = @RipsGuid,
             @InvoiceGuid = @InvoiceGuid,
             @FacilityId  = @FacilityId;

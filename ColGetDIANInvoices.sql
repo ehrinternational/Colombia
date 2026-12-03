@@ -5,30 +5,41 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- ==========================================================================================
--- Procedure: [dbo].[COLGetDIANInvoices]
--- Purpose:   Retrieves DIAN electronic invoices ('01'), credit notes ('91'), and debit notes
---            ('92') under multi-tenant isolation with Colombia (-05:00) SARGable date bounds.
--- Target:    SQL Server 2014+
--- ==========================================================================================
+IF OBJECT_ID(N'[odata].[COLGetDIANInvoices]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLGetDIANInvoices] AS RETURN 0;');
+GO
 
-ALTER PROCEDURE [dbo].[COLGetDIANInvoices]
-    @FacilityId    NVARCHAR(50) = NULL,
-    @InvoiceGuid   NVARCHAR(50) = NULL,
-    @StartDate     DATE         = NULL,
-    @EndDate       DATE         = NULL,
-    @InvoiceType   VARCHAR(5)   = NULL,
+ALTER PROCEDURE [odata].[COLGetDIANInvoices]
+    @FacilityId NVARCHAR(50) = NULL,
+    @InvoiceGuid NVARCHAR(50) = NULL, 
+    @StartDate nvarchar(20) = NULL,
+    @EndDate nvarchar(20) = NULL,
+    @InvoiceType nVARCHAR(2) = NULL,
     @InvoiceNumber NVARCHAR(20) = NULL,
-    @PayerId       NVARCHAR(50) = NULL,
-    @PatientId     NVARCHAR(50) = NULL,
-    @DianStatus    NVARCHAR(50) = NULL,
-    @PatientVisit  NVARCHAR(50) = NULL,
-    @ClaimGuid     NVARCHAR(50) = NULL
+    @PayerId NVARCHAR(50) = NULL,
+    @PatientId NVARCHAR(50) = NULL,
+    @DianStatus NVARCHAR(100)=NULL, 
+    @PatientVisit NVARCHAR(100)=NULL, 
+    @ClaimGuid NVARCHAR(100)=NULL
+
 AS
 BEGIN
     SET NOCOUNT ON;
 
     -- Pre-compute Colombia (-05:00) DATETIMEOFFSET bounds to avoid implicit +00:00 UTC shift
+
+    SET @FacilityId    = NULLIF(LTRIM(RTRIM(@FacilityId)), N'');
+    SET @InvoiceGuid   = NULLIF(LTRIM(RTRIM(@InvoiceGuid)), N'');
+    SET @StartDate     = NULLIF(LTRIM(RTRIM(@StartDate)), N'');
+    SET @EndDate       = NULLIF(LTRIM(RTRIM(@EndDate)), N'');
+    SET @InvoiceType   = NULLIF(LTRIM(RTRIM(@InvoiceType)), N'');
+    SET @InvoiceNumber = NULLIF(LTRIM(RTRIM(@InvoiceNumber)), N'');
+    SET @PayerId       = NULLIF(LTRIM(RTRIM(@PayerId)), N'');
+    SET @PatientId     = NULLIF(LTRIM(RTRIM(@PatientId)), N'');
+    SET @DianStatus    = NULLIF(LTRIM(RTRIM(@DianStatus)), N'');
+    SET @PatientVisit  = NULLIF(LTRIM(RTRIM(@PatientVisit)), N'');
+    SET @ClaimGuid     = NULLIF(LTRIM(RTRIM(@ClaimGuid)), N'');
+
     DECLARE @StartOffset DATETIMEOFFSET(7) = CASE
         WHEN @StartDate IS NOT NULL THEN TODATETIMEOFFSET(CAST(@StartDate AS DATETIME2(7)), '-05:00')
         ELSE NULL
@@ -47,6 +58,12 @@ BEGIN
         inv.InvoicePrefix,
         inv.InvoiceNumber,
         inv.InvoiceType,
+            CASE inv.InvoiceType 
+            WHEN '01' THEN 'Factura de Venta'
+            WHEN '91' THEN 'Nota Crédito'
+            WHEN '92' THEN 'Nota Débito'
+            ELSE 'Otro'
+        END AS InvoiceTypeDescription,
         inv.OperationType,
         inv.DianStatus,
         inv.PayerId,

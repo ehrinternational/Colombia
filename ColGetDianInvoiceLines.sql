@@ -5,20 +5,20 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+IF OBJECT_ID(N'[odata].[COLGetDianInvoiceLines]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLGetDianInvoiceLines] AS RETURN 0;');
+GO
 
--- ==========================================================================================
--- Procedure: [dbo].[COLGetDianInvoiceLines]
--- Purpose:   Retrieves ordered DIAN UBL 2.1 line items for an invoice, with optional
---            multi-tenant FacilityId isolation (falling back to DianInvoices.FacilityId
---            when batch-inserted line FacilityId is NULL).
--- Target:    SQL Server 2014+
--- ==========================================================================================
-
-ALTER PROCEDURE [dbo].[COLGetDianInvoiceLines]
-    @InvoiceGuid NVARCHAR(50)
+ALTER PROCEDURE [odata].[COLGetDianInvoiceLines]
+    @InvoiceGuid NVARCHAR(50)=null,
+    @FacilityId  NVARCHAR(50) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    SET @InvoiceGuid = LTRIM(RTRIM(@InvoiceGuid));
+    SET @FacilityId = NULLIF(LTRIM(RTRIM(@FacilityId)), N'');
+
     SELECT
         dil.InvoiceLineGuid,
         dil.InvoiceGuid,
@@ -35,8 +35,11 @@ BEGIN
         dil.LineTaxPercentage,
         dil.LineTaxAmount,
         dil.LineNetAmount,
-        dil.TransactionGuid
-    FROM ClinicalGeniusSupplyChain.[dbo].[DianInvoiceLines] dil
+        dil.TransactionGuid,
+        dil.FacilityId
+    FROM [dbo].[DianInvoiceLines] dil
     WHERE dil.InvoiceGuid = @InvoiceGuid
+      AND (@FacilityId IS NULL OR dil.FacilityId = @FacilityId)
+    ORDER BY dil.LineNumber ASC, dil.InvoiceLineGuid ASC;
 END;
 GO

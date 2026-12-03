@@ -5,6 +5,10 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+IF OBJECT_ID(N'[odata].[COLInsertDIANTotals]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLInsertDIANTotals] AS RETURN 0;');
+GO
+
 -- ==========================================================================================
 -- Procedure: [dbo].[COLInsertDIANTotals]
 -- Purpose:   Normalizes batch-inserted DianInvoiceLines for an InvoiceGuid, aggregates all
@@ -15,8 +19,8 @@ GO
 -- Target:    SQL Server 2014+
 -- ==========================================================================================
 
-ALTER PROCEDURE [dbo].[COLInsertDIANTotals]
-    @InvoiceGuid NVARCHAR(50),
+ALTER PROCEDURE [odata].[COLInsertDIANTotals]
+    @InvoiceGuid NVARCHAR(50)=NULL,
     @UserId      NVARCHAR(100) = NULL
 AS
 BEGIN

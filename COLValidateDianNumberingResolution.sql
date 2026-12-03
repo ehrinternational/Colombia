@@ -15,7 +15,7 @@ GO
 -- Target:    SQL Server 2014+
 -- ==========================================================================================
 
-ALTER PROCEDURE [dbo].[COLValidateDianNumberingResolution]
+ALTER PROCEDURE [odata].[COLValidateDianNumberingResolution]
     @FacilityId        NVARCHAR(50) = NULL,
     @DocumentType      VARCHAR(5)   = '01',
     @SourceInvoiceGuid NVARCHAR(50) = NULL,
@@ -104,7 +104,7 @@ BEGIN
                   OR NULLIF(LTRIM(RTRIM(ptx.ClaimGuid)), N'') IS NULL
               )
               AND ptx.Status = N'Active'
-              AND ISNULL(ptx.NoBill, 0) = 0
+              --AND ISNULL(ptx.NoBill, 0) = 0
               AND ISNULL(ptx.NetAmount, 0) > 0
               AND ptx.DIANInvoiceBatchId IS NULL
               AND (
@@ -116,7 +116,6 @@ BEGIN
         BEGIN
             SELECT TOP (1)
                 @HasEligibleTx     = 1,
-                @FacilityId        = COALESCE(@FacilityId, NULLIF(LTRIM(RTRIM(pyc.FacilityId)), N'')),
                 @ResolvedPayerType = CAST(LEFT(COALESCE(NULLIF(LTRIM(RTRIM(pyr.PayerType)), ''), '01'), 5) AS VARCHAR(5))
             FROM ClinicalGeniusSupplyChain.[dbo].[PayerClaims] pyc WITH (NOLOCK)
             LEFT JOIN ClinicalGeniusEhr.[dbo].[PatientPayers] ppy WITH (NOLOCK)
@@ -129,15 +128,12 @@ BEGIN
                 ON pyr.PayerGuid = COALESCE(isc.PayerGuid, isp.PayerGuid)
             WHERE pyc.ClaimGuid = @ClaimGuid
               AND (pyc.PatientVisit IS NULL OR pyc.PatientVisit = @PatientVisit)
-              AND (@FacilityId IS NULL OR pyc.FacilityId = @FacilityId)
               AND EXISTS (
                   SELECT 1
                   FROM ClinicalGeniusSupplyChain.[dbo].[PatientTransactions] ptx WITH (NOLOCK)
                   WHERE ptx.ClaimGuid = pyc.ClaimGuid
                     AND ptx.PatientVisit = @PatientVisit
-                    AND ptx.Facility = COALESCE(@FacilityId, pyc.FacilityId)
                     AND ptx.Status = N'Active'
-                    AND ISNULL(ptx.NoBill, 0) = 0
                     AND ISNULL(ptx.NetAmount, 0) > 0
                     AND ptx.DIANInvoiceBatchId IS NULL
                     AND (

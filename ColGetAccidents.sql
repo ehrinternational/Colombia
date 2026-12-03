@@ -5,7 +5,11 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
-ALTER PROCEDURE [dbo].[ColGetAccidents]
+IF OBJECT_ID(N'[odata].[ColGetAccidents]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[ColGetAccidents] AS RETURN 0;');
+GO
+
+ALTER PROCEDURE odata.ColGetAccidents
     @AccidentGuid NVARCHAR(50) = NULL,
     @PatientVisit NVARCHAR(50) = NULL
 AS
@@ -13,62 +17,62 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT
-        acc.AccidentGuid,
-        acc.PatientVisit,
-        acc.AccidentType,
-        acc.[Description],
-        acc.Arl,
-        acc.ArlNumber,
-        acc.FuratNumber,
-        acc.[DateTime],
-        acc.[Zone],
-        acc.AccLocation,
-        acc.StateCode,
-        acc.[State],
-        acc.MunicipalCode,
-        acc.Municipality,
-        acc.SubType,
-        acc.[Condition],
-        acc.Insurance,
-        acc.VehicleType,
-        acc.LicensePlate,
-        acc.InsuranceCode,
-        acc.Policy,
-        acc.[Limit],
-        acc.PolicyStart,
-        acc.PolicyEnd,
-        acc.RegistroSIRAS,
-        acc.DocumentType,
-        acc.DocumentNumber,
-        acc.OwnerName,
-        acc.OwnerSecondName,
-        acc.OwnerMiddleName,
-        acc.OwnerLastName,
-        acc.OwnerAddress,
-        acc.OwnerPhone,
-        acc.OwnerStateCode,
-        acc.OwnerState,
-        acc.OwnerMunicipalityCode,
-        acc.OwnerMunicipality,
-        acc.DriverDocumentType,
-        acc.DriverDocumentNumber,
-        acc.DriverName,
-        acc.DriverSecondName,
-        acc.DriverMiddleName,
-        acc.DriverLastName,
-        acc.DriverAddress,
-        acc.DriverTelephone,
-        acc.DriverStateCode,
-        acc.DriverState,
-        acc.DriverMunicipalCode,
-        acc.DriverMunicipality,
-        acc.CreatedDate,
-        acc.CreatedBy,
-        acc.ModifiedDate,
-        acc.ModifiedBy
-    FROM ClinicalGeniusSupplyChain.[dbo].[Accident] acc
-    WHERE (@AccidentGuid IS NULL OR acc.AccidentGuid = @AccidentGuid)
-      AND (@PatientVisit IS NULL OR acc.PatientVisit = @PatientVisit)
-    OPTION (RECOMPILE);
+        AccidentGuid,
+        PatientVisit,
+        AccidentType,
+        Description,
+        Arl,
+        ArlNumber,
+        FuratNumber,
+        DateTime,
+        Zone,
+        AccLocation,
+        StateCode,
+        State,
+        MunicipalCode,
+        Municipality,
+        SubType,
+        Condition,
+        Insurance,
+        VehicleType,
+        LicensePlate,
+        InsuranceCode,
+        Policy,
+        Limit,
+        PolicyStart,
+        PolicyEnd,
+        RegistroSIRAS,
+        DocumentType,
+        DocumentNumber,
+        OwnerName,
+        OwnerSecondName,
+        OwnerMiddleName,
+        OwnerLastName,
+        OwnerAddress,
+        OwnerPhone,
+        OwnerStateCode,
+        OwnerState,
+        OwnerMunicipalityCode,
+        OwnerMunicipality,
+        DriverDocumentType,
+        DriverDocumentNumber,
+        DriverName,
+        DriverSecondName,
+        DriverMiddleName,
+        DriverLastName,
+        DriverAddress,
+        DriverTelephone,
+        DriverStateCode,
+        DriverState,
+        DriverMunicipalCode,
+        DriverMunicipality,
+        CreatedDate,
+        CreatedBy,
+        ModifiedDate,
+        ModifiedBy
+    FROM dbo.Accident
+    WHERE (@AccidentGuid IS NOT NULL OR @PatientVisit IS NOT NULL)
+      AND (@AccidentGuid IS NULL OR AccidentGuid = @AccidentGuid)
+      AND (@PatientVisit IS NULL OR PatientVisit = @PatientVisit);
 END;
 GO

@@ -5,20 +5,21 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+IF OBJECT_ID(N'[odata].[COLCreateRipsRecord]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLCreateRipsRecord] AS RETURN 0;');
+GO
+
 -- ==========================================================================================
 -- Procedure: [dbo].[COLCreateRipsRecord]
--- Purpose:   Builds RipsTransactions (with SIIFA CUCON), RipsUsuarios (with PrimaryIdNumber,
---            TipoUsuario '12' Particular for ClaimGuid = 'Patient', and SOAT RegistroSIRAS),
---            and RipsServicios directly from DianInvoices and DianInvoiceLines.
---            Assumes pre-flight validation via COLValidateDianNumberingResolution.
---            Emits no SELECT result sets for OData datainsert compatibility.
--- Target:    SQL Server 2014+
+-- Purpose: Atomically validates a DIAN sales invoice, locks its batched PatientTransactions,
+--          and populates RipsTransactions, RipsUsuarios, and RipsServicios in compliance
+--          with Minsalud Resolution 948 / FEV-RIPS monetary parity rules.
+-- Target: SQL Server 2014+
 -- ==========================================================================================
-
-ALTER PROCEDURE [dbo].[COLCreateRipsRecord]
-    @RipsGuid    NVARCHAR(50) = NULL,
-    @InvoiceGuid NVARCHAR(50),
-    @FacilityId  NVARCHAR(50)
+ALTER PROCEDURE [odata].[COLCreateRipsRecord]
+    @RipsGuid    NVARCHAR(100)=NULL,
+    @InvoiceGuid NVARCHAR(50)=NULL,
+    @FacilityId  NVARCHAR(50)=NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -252,7 +253,7 @@ BEGIN
         BEGIN
             SELECT TOP (1)
                 @ResolvedPayerType = CAST(LEFT(COALESCE(NULLIF(LTRIM(RTRIM(pyr.PayerType)), ''), '01'), 5) AS VARCHAR(5)),
-                @ResolvedCUCON     = CAST(LEFT(LOWER(NULLIF(LTRIM(RTRIM(isc.CUCON)), N'')), 64) AS VARCHAR(64)),
+                --@ResolvedCUCON     = CAST(LEFT(LOWER(NULLIF(LTRIM(RTRIM(isc.CUCON)), N'')), 64) AS VARCHAR(64)),
                 @ClaimCopay        = ROUND(ISNULL(pyc.Copay, 0.00), 2)
             FROM ClinicalGeniusSupplyChain.[dbo].[PayerClaims] pyc
             LEFT JOIN ClinicalGeniusEhr.[dbo].[PatientPayers] ppy
@@ -264,7 +265,7 @@ BEGIN
             LEFT JOIN ClinicalGeniusSupplyChain.[dbo].[Payers] pyr
                 ON pyr.PayerGuid = COALESCE(isc.PayerGuid, isp.PayerGuid)
             WHERE pyc.ClaimGuid = @ClaimGuid
-              AND pyc.FacilityId = @FacilityId;
+              AND pyc.Facility = @FacilityId;
         END
 
         SET @IsSOATPolicyholder = CASE WHEN @IsSelfPay = 0 AND @ResolvedPayerType = '10' THEN 1 ELSE 0 END;

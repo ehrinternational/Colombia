@@ -5,64 +5,62 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- ==========================================================================================
--- Procedure: [dbo].[COLInsertAccidents]
--- Purpose:   Inserts a SOAT / ARL accident record into ClinicalGeniusSupplyChain.dbo.Accident,
---            capturing Fasecolda RegistroSIRAS and mapping @UserId to CreatedBy.
--- Target:    SQL Server 2014+
--- ==========================================================================================
+IF OBJECT_ID(N'[odata].[COLInsertAccidents]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLInsertAccidents] AS RETURN 0;');
+GO
 
-ALTER PROCEDURE [dbo].[COLInsertAccidents]
-    @AccidentGuid          NVARCHAR(50),
-    @PatientVisit          NVARCHAR(50),
-    @AccidentType          INT           = NULL,
-    @Description           NVARCHAR(500) = NULL,
-    @Arl                   BIT           = NULL,
-    @ArlNumber             VARCHAR(20)   = NULL,
-    @FuratNumber           VARCHAR(20)   = NULL,
-    @DateTime              DATETIME      = NULL,
-    @Zone                  VARCHAR(2)    = NULL,
-    @AccLocation           NVARCHAR(255) = NULL,
-    @StateCode             VARCHAR(10)   = NULL,
-    @State                 NVARCHAR(100) = NULL,
-    @MunicipalCode         VARCHAR(10)   = NULL,
-    @Municipality          NVARCHAR(100) = NULL,
-    @SubType               VARCHAR(2)    = NULL,
-    @Condition             VARCHAR(2)    = NULL,
-    @Insurance             VARCHAR(2)    = NULL,
-    @VehicleType           VARCHAR(2)    = NULL,
-    @LicensePlate          VARCHAR(10)   = NULL,
-    @InsuranceCode         VARCHAR(6)    = NULL,
-    @Policy                VARCHAR(20)   = NULL,
-    @Limit                 BIT           = NULL,
-    @PolicyStart           DATE          = NULL,
-    @PolicyEnd             DATE          = NULL,
-    @RegistroSIRAS         NVARCHAR(60)  = NULL,
-    @DocumentType          VARCHAR(5)    = NULL,
-    @DocumentNumber        VARCHAR(20)   = NULL,
-    @OwnerName             NVARCHAR(30)  = NULL,
-    @OwnerSecondName       NVARCHAR(30)  = NULL,
-    @OwnerMiddleName       NVARCHAR(30)  = NULL,
-    @OwnerLastName         NVARCHAR(30)  = NULL,
-    @OwnerAddress          NVARCHAR(100) = NULL,
-    @OwnerPhone            VARCHAR(20)   = NULL,
-    @OwnerStateCode        VARCHAR(10)   = NULL,
-    @OwnerState            NVARCHAR(100) = NULL,
-    @OwnerMunicipalityCode VARCHAR(10)   = NULL,
-    @OwnerMunicipality     NVARCHAR(100) = NULL,
-    @DriverDocumentType    VARCHAR(5)    = NULL,
-    @DriverDocumentNumber  VARCHAR(20)   = NULL,
-    @DriverName            NVARCHAR(30)  = NULL,
-    @DriverSecondName      NVARCHAR(30)  = NULL,
-    @DriverMiddleName      NVARCHAR(30)  = NULL,
-    @DriverLastName        NVARCHAR(30)  = NULL,
-    @DriverAddress         NVARCHAR(100) = NULL,
-    @DriverTelephone       VARCHAR(20)   = NULL,
-    @DriverStateCode       VARCHAR(10)   = NULL,
-    @DriverState           NVARCHAR(100) = NULL,
-    @DriverMunicipalCode   VARCHAR(10)   = NULL,
-    @DriverMunicipality    NVARCHAR(100) = NULL,
-    @UserId                NVARCHAR(100) = NULL
+ALTER PROCEDURE [odata].[COLInsertAccidents]
+    @AccidentGuid NVARCHAR(50) = NULL,
+    @PatientVisit NVARCHAR(50) =NULL,
+    @AccidentType nvarchar(20) = NULL,
+    @Description NVARCHAR(500) = NULL,
+    @Arl nvarchar(20) = NULL,
+    @ArlNumber NVARCHAR(20) = NULL,
+    @FuratNumber NVARCHAR(20) = NULL,
+    @DateTime nvarchar(20) = NULL,
+    @Zone NVARCHAR(20) = NULL,
+    @AccLocation NVARCHAR(255) = NULL,
+    @StateCode NVARCHAR(10) = NULL,
+    @State NVARCHAR(100) = NULL,
+    @MunicipalCode NVARCHAR(10) = NULL,
+    @Municipality NVARCHAR(100) = NULL,
+    @SubType NVARCHAR(2) = NULL,
+    @Condition NVARCHAR(2) = NULL,
+    @Insurance NVARCHAR(2) = NULL,
+    @VehicleType NVARCHAR(2) = NULL,
+    @LicensePlate NVARCHAR(10) = NULL,
+    @InsuranceCode NVARCHAR(6) = NULL,
+    @Policy NVARCHAR(20) = NULL,
+    @Limit nvarchar(20) = NULL,
+    @PolicyStart nvarchar(20) = NULL,
+    @PolicyEnd nvarchar(20) = NULL,
+    @RegistroSIRAS NVARCHAR(60) = NULL,
+    @DocumentType nvarchar(20) = NULL,
+    @DocumentNumber nvarchar(20) = NULL,
+    @OwnerName NVARCHAR(30) = NULL,
+    @OwnerSecondName NVARCHAR(30) = NULL,
+    @OwnerMiddleName NVARCHAR(30) = NULL,
+    @OwnerLastName NVARCHAR(30) = NULL,
+    @OwnerAddress NVARCHAR(100) = NULL,
+    @OwnerPhone NVARCHAR(20) = NULL,
+    @OwnerStateCode nVARCHAR(10) = NULL,
+    @OwnerState NVARCHAR(100) = NULL,
+    @OwnerMunicipalityCode NVARCHAR(10) = NULL,
+    @OwnerMunicipality NVARCHAR(100) = NULL,
+    @DriverDocumentType nvarchar(20) = NULL,
+    @DriverDocumentNumber nvarchar(20) = NULL,
+    @DriverName NVARCHAR(30) = NULL,
+    @DriverSecondName NVARCHAR(30) = NULL,
+    @DriverMiddleName NVARCHAR(30) = NULL,
+    @DriverLastName NVARCHAR(30) = NULL,
+    @DriverAddress NVARCHAR(100) = NULL,
+    @DriverTelephone nvarchar(20) = NULL,
+    @DriverStateCode nvarchar(20) = NULL,
+    @DriverState NVARCHAR(100) = NULL,
+    @DriverMunicipalCode nvarchar(20) = NULL,
+    @DriverMunicipality NVARCHAR(100) = NULL,
+    @CreatedBy NVARCHAR(100) = NULL,
+    @UserId NVARCHAR(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -173,7 +171,7 @@ BEGIN
         @DriverMunicipalCode,
         @DriverMunicipality,
         @Now,
-        @UserId
+        COALESCE(NULLIF(@UserId, N''), @CreatedBy)
     );
 END;
 GO

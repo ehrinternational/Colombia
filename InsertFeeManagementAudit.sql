@@ -5,18 +5,27 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
-ALTER PROCEDURE [dbo].[InsertFeeManagementAudit]
-    @AuditId           NVARCHAR(50),
-    @TransactionGuid   NVARCHAR(50),
-    @ActionType        NVARCHAR(50),
-    @NewWorkflowStatus NVARCHAR(50)   = NULL,
-    @NewAmount         DECIMAL(18, 4) = NULL,
-    @UserId            NVARCHAR(100)  = NULL,
-    @UserName          NVARCHAR(100)  = NULL,
-    @OldWorkflowStatus NVARCHAR(50)   = NULL,
-    @OldAmount         DECIMAL(18, 4) = NULL,
-    @ReasonCode        NVARCHAR(100)  = NULL,
-    @InternalNotes     NVARCHAR(MAX)  = NULL
+IF OBJECT_ID(N'[odata].[InsertFeeManagementAudit]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[InsertFeeManagementAudit] AS RETURN 0;');
+GO
+
+-- ==============================================================================
+-- Procedure: InsertFeeManagementAudit
+-- Purpose: Atomically locks PatientTransactions, logs authoritative prior state 
+--          to FeeManagementAudits, and recalculates TaxAmount and NetAmount.
+-- ==============================================================================
+ALTER PROCEDURE [odata].[InsertFeeManagementAudit]
+    @AuditId           NVARCHAR(100) = NULL,
+    @TransactionGuid   NVARCHAR(50)  = NULL,
+    @ActionType        NVARCHAR(50)  = NULL,
+    @NewWorkflowStatus NVARCHAR(50)  = NULL,
+    @NewAmount         NVARCHAR(20)  = NULL,
+    @UserName          NVARCHAR(100) = NULL,
+    @OldWorkflowStatus NVARCHAR(50)  = NULL,
+    @OldAmount         NVARCHAR(20)  = NULL,
+    @ReasonCode        NVARCHAR(100) = NULL,
+    @InternalNotes     NVARCHAR(MAX) = NULL,
+    @UserId            NVARCHAR(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -50,6 +59,8 @@ BEGIN
     DECLARE @EffectiveDiscount DECIMAL(18, 2) = 0.00;
     DECLARE @TaxableSubtotal   DECIMAL(18, 2) = 0.00;
     DECLARE @EffectiveDispense DECIMAL(18, 2) = 0.00;
+    DECLARE @pNewAmount DECIMAL(18,4) = TRY_CONVERT(DECIMAL(18,4), NULLIF(LTRIM(RTRIM(@NewAmount)), N''));
+    DECLARE @pOldAmount DECIMAL(18,4) = TRY_CONVERT(DECIMAL(18,4), NULLIF(LTRIM(RTRIM(@OldAmount)), N''));
     DECLARE @CalculatedTax     DECIMAL(18, 4) = 0.0000;
     DECLARE @CalculatedNet     DECIMAL(18, 4) = 0.0000;
 
@@ -93,7 +104,7 @@ BEGIN
             END
             ELSE
             BEGIN
-                SET @CandidateAmount   = COALESCE(@NewAmount, @DbOldAmount, 0.0000);
+                SET @CandidateAmount   = COALESCE(@pNewAmount, @DbOldAmount, 0.0000);
                 SET @EffectiveNewAmt   = CASE WHEN @CandidateAmount > 0.0000 THEN @CandidateAmount ELSE 0.0000 END;
                 SET @LineGross         = ROUND(@Quantity * @EffectiveNewAmt, 2);
                 SET @EffectiveDiscount = CASE WHEN @RawDiscount > @LineGross THEN @LineGross ELSE @RawDiscount END;
@@ -128,7 +139,7 @@ BEGIN
                 @ActionType,
                 COALESCE(@DbOldWorkflow, @OldWorkflowStatus),
                 @EffectiveWorkflow,
-                COALESCE(@DbOldAmount, @OldAmount, 0.0000),
+                COALESCE(@DbOldAmount, @pOldAmount, 0.0000),
                 @EffectiveNewAmt,
                 @ReasonCode,
                 @InternalNotes

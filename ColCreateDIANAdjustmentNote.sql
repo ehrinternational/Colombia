@@ -5,24 +5,27 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- ==========================================================================================
--- Procedure: [dbo].[COLCreateDianAdjustmentNote]
--- Purpose:   Allocates the next consecutive NC/ND number from DianNumberingResolutions and
---            inserts a 0.00-initialized DianInvoices header using the OData-generated
---            @InvoiceGuid prior to UI DianInvoiceLines batchinsert and COLInsertDIANTotals.
---            Assumes pre-flight validation via COLValidateDianNumberingResolution.
---            Emits no SELECT result sets for OData datainsert compatibility.
--- Target:    SQL Server 2014+
--- ==========================================================================================
+IF OBJECT_ID(N'[odata].[COLCreateDianAdjustmentNote]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLCreateDianAdjustmentNote] AS RETURN 0;');
+GO
 
-ALTER PROCEDURE [dbo].[COLCreateDianAdjustmentNote]
-    @InvoiceGuid       NVARCHAR(50),
-    @SourceInvoiceGuid NVARCHAR(50),
-    @FacilityId        NVARCHAR(50)  = NULL,
-    @NoteType          VARCHAR(5),
-    @ReasonCode        VARCHAR(5),
-    @ReasonDescription NVARCHAR(250),
-    @UserId            NVARCHAR(100) = N'DianAdjustmentEngine'
+-- ==========================================================================================
+-- Procedure: [odata].[COLCreateDianAdjustmentNote]
+-- Purpose: Atomically validates the referenced DIAN sales invoice, generates a consecutive
+--          tenant-isolated NC/ND number, and inserts the UBL 2.1 header and adjustment line.
+-- Target: SQL Server 2014+
+-- ==========================================================================================
+ALTER PROCEDURE [odata].[COLCreateDianAdjustmentNote]
+    @InvoiceGuid           NVARCHAR(100)=NULL,
+    @SourceInvoiceGuid     NVARCHAR(50)=NULL,
+    @FacilityId            NVARCHAR(50)=NULL,
+    @NoteType              NVARCHAR(50)=NULL,
+    @ReasonCode            NVARCHAR(50)=NULL,
+    @ReasonDescription     NVARCHAR(250)=NULL,
+    @AdjustmentGrossAmount NVARCHAR(30)=NULL,
+    @AdjustmentTaxAmount   NVARCHAR(30)  = N'0.00',
+    @AdjustedBy            NVARCHAR(100) = N'DianAdjustmentEngine',
+    @UserId                nvarchar(100) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;

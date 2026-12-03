@@ -5,30 +5,26 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
--- ==========================================================================================
--- Procedure: [dbo].[COLInsertDianNumberingResolution]
--- Purpose:   Inserts a DIAN numbering resolution ('01', '91', '92') using the OData-supplied
---            @ResolutionGuid and atomically clears any prior active default for the same
---            FacilityId + DocumentType. Emits no SELECT result sets for OData datainsert.
--- Target:    SQL Server 2014+
--- ==========================================================================================
+IF OBJECT_ID(N'[odata].[COLInsertDianNumberingResolution]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLInsertDianNumberingResolution] AS RETURN 0;');
+GO
 
-ALTER PROCEDURE [dbo].[COLInsertDianNumberingResolution]
-    @ResolutionGuid   NVARCHAR(50),
-    @FacilityId       NVARCHAR(50),
-    @DocumentType     VARCHAR(5),
-    @Prefix           NVARCHAR(5),
+ALTER PROCEDURE [odata].[COLInsertDianNumberingResolution]
+    @ResolutionGuid   NVARCHAR(50)  = NULL,
+    @FacilityId       NVARCHAR(50)  = NULL,
+    @DocumentType     NVARCHAR(5)   = NULL,
+    @Prefix           NVARCHAR(5)   = NULL,
     @ResolutionNumber NVARCHAR(50)  = NULL,
-    @RangeFrom        BIGINT,
-    @RangeTo          BIGINT,
-    @LastUsedNumber   BIGINT        = NULL,
-    @ValidFrom        DATE          = NULL,
-    @ValidTo          DATE          = NULL,
+    @RangeFrom        NVARCHAR(50)  = NULL,
+    @RangeTo          NVARCHAR(50)  = NULL,
+    @LastUsedNumber   NVARCHAR(50)  = NULL,
+    @ValidFrom        NVARCHAR(20)  = NULL,
+    @ValidTo          NVARCHAR(20)  = NULL,
     @TechnicalKey     NVARCHAR(128) = NULL,
-    @Environment      VARCHAR(10),
+    @Environment      NVARCHAR(10)  = NULL,
     @Description      NVARCHAR(200) = NULL,
-    @IsDefault        BIT           = 1,
-    @Active           BIT           = 1,
+    @IsDefault        NVARCHAR(10)  = NULL,
+    @Active           NVARCHAR(10)  = NULL,
     @UserId           NVARCHAR(100) = NULL
 AS
 BEGIN

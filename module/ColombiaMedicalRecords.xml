@@ -136,7 +136,7 @@
   <!-- Colombia partials -->
     <partial  link="Partials/ColombiaPartialPatientContactsModal.xml"/>
     <partial target="mdlDocumentRequest" link="Partials/ColombiaPartialMedicalRecordRequestModal.xml"/>
-    <partial target="mdlPathologyOrders" link="Partials/ColombiaPartialPathologyOrdersNoEdit.xml"/>
+    <partial target="mdlPathologyOrders" link="Partials/ColombiaPartialPathologyOrders.xml"/>
      <!-- Calendars -->
     <partial target="mdlMyTaskAppointments" link="./Partial/Calendars/PartialCalendarMySalesTasksAsModal.xml"/>
     <partial target="mdlNewProjectTasks" link="./Partial/Messaging/PartialNewProjectTasks.xml"/>

@@ -17,18 +17,20 @@
           trigger="grdDianNumberingResolutions" />
       </row>
       <row>
-        <control type="datagrid" name="grdDianNumberingResolutions" span="12"
+        <control type="datagrid" name="grdDianNumberingResolutions" span="12" rows="20"
+          label="Resoluciones de Numeración DIAN"
           modalname="mdlDianNumberingResolution"
           searchable="true"
           fitrows="true"
           acctsvc="true"
           acctsvcreq="true"
-          datainsert="ColInsertDianNumberingResolution"
-          dataupdate="ColUpdateDianNumberingResolution"
+          datainsert="COLInsertDianNumberingResolution"
+          dataupdate="COLUpdateDianNumberingResolution"
           datarequest="COLGetDianNumberingResolutions"
           appendrequest="DocumentType=[FilterDocumentType],Active=[FilterActive]"
-          source="DocumentType,Prefix,ResolutionNumber,RangeFrom,RangeTo,LastUsedNumber,NextSequenceNumber,RemainingNumbers,ValidFrom,ValidTo,Environment,IsDefault"
-          sourcelabels="Tipo,Prefijo,No. Resolución,Desde,Hasta,Último Usado,Siguiente,Disponibles,Vigencia Desde,Vigencia Hasta,Ambiente,Predeterminada"
+          source="Active,DocumentType,Prefix,ResolutionNumber,RangeFrom,RangeTo,LastUsedNumber,ValidFrom,ValidTo,Environment,IsDefault"
+          sourcelabels="Activo,Tipo,Prefijo,No. Resolución,Desde,Hasta,Último Usado,Vigencia Desde,Vigencia Hasta,Ambiente,Predeterminada"
+          format="boolean|||||||date|date||boolean"
           key="ResolutionGuid" />
       </row>
     </group>
@@ -45,57 +47,55 @@
         <control type="buttongroup" name="Dnr_Active" span="3" edit="true" default="True"
           source="True,False"
           sourcelabels="Activa,Inactiva"/>
+         <control type="label" span="3" label="Número de Resolución"/>
+        <control type="text" name="Dnr_ResolutionNumber" span="2" required="true" edit="true"
+          regex="^[A-Za-z0-9\-]{1,50}$"/>
       </row>
       <row>
         <control type="label" span="2" label="Tipo de Documento"/>
-        <control type="select" name="Dnr_DocumentType" span="4" edit="add" required="true"
+        <control type="select" name="Dnr_DocumentType" span="3" edit="true" required="true"
           source="01,91,92"
           sourcelabels="01-Factura de Venta,91-Nota Crédito,92-Nota Débito"
           default="01"/>
-         <control type="label" span="2" label="Prefijo"/>
-        <control type="text" name="Dnr_Prefix" span="2" required="true" edit="add"
+         <control type="label" span="3" label="Prefijo"/>
+        <control type="text" name="Dnr_Prefix" span="2" required="true" edit="true"
           regex="^[A-Z0-9]{1,5}$"
           tooltip="De 1 a 5 caracteres alfanuméricos sin espacios ni guiones." />
       </row>
       <row>
-        <control type="label" span="2" label="Número de Resolución"/>
-        <control type="text" name="Dnr_ResolutionNumber" span="4" required="true" edit="add"
-          regex="^[A-Za-z0-9\-]{1,50}$"/>
-      </row>
-      <row>
         <control type="label" span="2" label="Rango Desde"/>
-        <control type="integer" name="Dnr_RangeFrom" span="1" min="1" edit="add" required="true" />
-        <control type="label" span="2" label="Rango Hasta"/>
-        <control type="integer" name="Dnr_RangeTo" span="1" min="1" edit="add" required="true"
-                 compare="»[RangeFrom]"/>
+        <control type="integer" name="Dnr_RangeFrom" span="2" min="1" edit="true" required="true" />
+        <control type="label" span="4" label="Rango Hasta"/>
+        <control type="integer" name="Dnr_RangeTo" span="2" min="1" edit="true" required="true"
+                 compare="»[Dnr_RangeFrom]"/>
       </row>
-      <row name="rowInvoiceValidity" reveal="[DocumentTyp]e=01">
+      <row name="rowInvoiceValidity" reveal="[Dnr_DocumentType]=01">
         <control type="label" span="2" label="Vigencia Desde"/>
-        <control type="date" name="Dnr_ValidFrom" span="3" edit="add" required="true"/>
+        <control type="date" name="Dnr_ValidFrom" span="3" edit="true" required="true"/>
         <control type="label" span="2" label="Vigencia Hasta"/>
-        <control type="date" name="Dnr_ValidTo" span="6" required="true" edit="add"
-          compare="»[ValidFrom]"/>
+        <control type="date" name="Dnr_ValidTo" span="3" required="true" edit="true"
+          compare="»[Dnr_ValidFrom]"/>
       </row>
-      <row name="rowTechnicalKey" reveal="[DocumentType]=01">
+      <row name="rowTechnicalKey" reveal="[Dnr_DocumentType]=01">
         <control type="label" span="2" label="Clave Técnica DIAN"/>
-        <control type="text" name="Dnr_TechnicalKey" span="6" edit="add"
+        <control type="text" name="Dnr_TechnicalKey" span="6" edit="true"
           regex="^[A-Za-z0-9\-]{1,128}$"
           tooltip="Clave técnica SHA-384 asignada por la DIAN para facturación electrónica" />
       </row>
       <row>
         <control type="label" span="2" label="Ambiente DIAN"/>
-        <control type="select" name="Dnr_Environment" span="3" edit="add" required="true" default="Prod"
+        <control type="select" name="Dnr_Environment" span="3" edit="true" required="true" default="Prod"
           source="Prod,Test"
           sourcelabels="Producción,Pruebas (Habilitación)"/>
-        <control type="label" span="2" label="Predeterminada por Tipo"/>
-        <control type="buttongroup" name="Dnr_IsDefault" span="3"  edit="add" default="True" required="true"
+        <control type="label" span="3" label="Predeterminada por Tipo"/>
+        <control type="buttongroup" name="Dnr_IsDefault" span="3"  edit="true" default="True" required="true"
           source="True,False"
           sourcelabels="Sí,No"
           when="[Dnr_Active]=False;False"/>
       </row>
       <row>
         <control type="label" span="2" label="Descripción"/>
-        <control type="text" name="Dnr_Description" span="10" edit="true"/>
+        <control type="text" name="Dnr_Description" span="9" edit="true"/>
       </row>
     </group>
   </section>

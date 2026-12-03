@@ -5,17 +5,19 @@ GO
 SET QUOTED_IDENTIFIER ON;
 GO
 
+IF OBJECT_ID(N'[odata].[COLLiquidateClaim]', N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE [odata].[COLLiquidateClaim] AS RETURN 0;');
+GO
+
 -- ==========================================================================================
 -- Procedure: [odata].[COLLiquidateClaim]
--- Purpose:   Multi-module Colombian clinical fee liquidation engine (Stays, Labs, Imaging,
---            Medications with Resolution 948 DispensingValue, Outpatient Procedures,
---            Multi-Staff Surgeries, Statutory Copay/Coinsurance Capping, and CUPS Scrubber).
---            Assumes pre-flight validation in the UI prior to execution.
--- Target:    SQL Server 2014+
+-- Purpose: Multi-module Colombian clinical fee liquidation engine (Stays, Labs, Imaging,
+--          Medications with Resolution 948 DispensingValue, Outpatient Procedures, Multi-Staff
+--          Surgeries, Statutory Copay/Coinsurance Capping, and CUPS Claim Scrubber).
+-- Target: SQL Server 2014+
 -- ==========================================================================================
-
 ALTER PROCEDURE [odata].[COLLiquidateClaim]
-    @PatientVisit    NVARCHAR(50),
+    @PatientVisit    NVARCHAR(50)= NULL,
     @FacilityId      NVARCHAR(100) = NULL,
     @TargetClaimGuid NVARCHAR(100) = NULL
 AS
@@ -89,7 +91,7 @@ BEGIN
                 LEFT JOIN [dbo].[InsuranceContracts] isc
                     ON isc.ContractGuid = isp.ContractGuid
                 WHERE pyc.ClaimGuid = @TargetClaimGuid
-                  AND pyc.FacilityId = @FacilityId;
+                  AND pyc.Facility = @FacilityId;
 
                 IF @ClaimVisitCheck IS NOT NULL AND @ClaimVisitCheck <> @PatientVisit
                     SET @ResolvedClaimGuid = NULL;
@@ -1705,7 +1707,7 @@ BEGIN
                 INNER JOIN [dbo].[InsuranceContracts] isc_s
                     ON isc_s.ContractGuid = isp_s.ContractGuid
                 WHERE pyc_s.ClaimGuid = ISNULL(NULLIF(LTRIM(RTRIM(s.ClaimGuid)), N''), @ResolvedClaimGuid)
-                  AND pyc_s.FacilityId = @FacilityId
+                  AND pyc_s.Facility = @FacilityId
             ) contract_info
             WHERE s.PatientVisit = @PatientVisit
               AND s.Status = N'Completed'
@@ -2563,21 +2565,21 @@ BEGIN
                         ROUND(ClaimTotals.TotalNet * (ISNULL(pyc.CoInsurance, 0.00) / 100.00), -2) AS CalculatedCoinsurance
                 ) calc_pyc
                 WHERE pyc.ClaimGuid = @TargetClaimGuid
-                  AND pyc.FacilityId = @FacilityId;
+                  AND pyc.Facility = @FacilityId;
 
                 -- 2.2 Event Evaluation across prior visit claims
                 SELECT
                     @PriorVisitLiability = ISNULL(SUM(ISNULL(Copay, 0.00) + ISNULL(MedicalCoinsurance, 0.00)), 0.00)
                 FROM [dbo].[PayerClaims]
                 WHERE PatientVisit = @PatientVisit
-                  AND FacilityId = @FacilityId
+                  AND Facility = @FacilityId
                   AND ClaimGuid <> @TargetClaimGuid;
 
                 SELECT
                     @CurrentClaimLiability = ISNULL(Copay, 0.00) + ISNULL(MedicalCoinsurance, 0.00)
                 FROM [dbo].[PayerClaims]
                 WHERE ClaimGuid = @TargetClaimGuid
-                  AND FacilityId = @FacilityId;
+                  AND Facility = @FacilityId;
 
                 -- 2.3 Statutory Event Cap Enforcement
                 IF (@PriorVisitLiability + @CurrentClaimLiability) > @MaxAllowedCopayPerEvent
@@ -2614,7 +2616,7 @@ BEGIN
                             ) AS CappedCoinsurance
                     ) capped
                     WHERE pyc.ClaimGuid = @TargetClaimGuid
-                      AND pyc.FacilityId = @FacilityId;
+                      AND pyc.Facility = @FacilityId;
                 END
             END
         END
